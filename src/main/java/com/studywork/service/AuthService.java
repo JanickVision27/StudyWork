@@ -1,0 +1,152 @@
+package com.studywork.service;
+
+import com.studywork.dto.request.LoginRequest;
+import com.studywork.dto.request.RegisterRequest;
+import com.studywork.dto.request.UpdateProfileRequest;
+import com.studywork.dto.response.AuthResponse;
+import com.studywork.dto.response.UserResponse;
+import com.studywork.entity.User;
+import com.studywork.enums.Role;
+import com.studywork.exception.BadRequestException;
+import com.studywork.exception.DuplicateResourceException;
+import com.studywork.exception.ResourceNotFoundException;
+import com.studywork.exception.UnauthorizedException;
+import com.studywork.repository.UserRepository;
+import com.studywork.security.JwtService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Authentication and profile operations (STEP 9).
+ *
+ * <p>Full error handling (all through GlobalExceptionHandler mappings):</p>
+ * <ul>
+ *   <li>duplicate email → 409 (DuplicateException),</li>
+ *   <li>bad credentials → 401 (UnauthorizedException),</li>
+ *   <li>teacher registration without valid invitation code → 400
+ *       (BadRequestException),</li>
+ *   <li>invalid/missing role string → 400 (BadRequestException),</li>
+ *   <li>unknown email on /me or /profile → 404 (NotFoundException).</li>
+ * </ul>
+ *
+ * <p>Assumptions documented: role arrives as a String (see RegisterRequest —
+ * enum JSON deserialization would 500 on unknown values, so validation happens
+ * here); the teacher invitation code equals {@code TEACHER_INVITATION_CODE}
+ * (env, default {@code TEACHER2026}) and is only required for TEACHER
+ * registrations; passwords are BCrypt-hashed (72-byte bcrypt limit →
+ * {@code @Size(max=72)}).</p>
+ */
+@Service
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final AuthenticationManager authenticationManager;
+
+    /** TEACHER_INVITATION_CODE env (see .env.example). */
+    @Value("${app.teacher-invitation-code:TEACHER2026}")
+    private String teacherInvitationCode;
+
+    public AuthService(UserRepository userRepository,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       AuthenticationManager authenticationManager) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.authenticationManager = authenticationManager;
+    }
+
+    /** POST /api/v1/auth/register */
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new DuplicateResourceException("A user with this email already exists");
+        }
+
+        Role role = parseRole(request.getRole());
+        if (role == Role.TEACHER) {
+            String provided = request.getInvitationCode();
+            if (provided == null || !provided.trim().equals(teacherInvitationCode)) {
+                throw new BadRequestException(
+                        "A valid teacher invitation code is required for teacher registration");
+            }
+        }
+
+        User user = new User();
+        user.setFullName(request.getName().trim());
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setRole(role);
+        userRepository.save(user);
+
+        return buildAuthResponse(user);
+    }
+
+    /** POST /api/v1/auth/login */
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest request) {
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            request.getEmail().trim().toLowerCase(), request.getPassword()));
+        } catch (BadCredentialsException ex) {
+            throw new UnauthorizedException("Invalid email or password");
+        }
+
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        User user = userRepository.findByEmail(userDetails.getUsername())
+                .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
+
+        return buildAuthResponse(user);
+    }
+
+    /** GET /api/v1/auth/me — resolves the principal from the token. */
+    @Transactional(readOnly = true)
+    public UserResponse getMe(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: email=" + email));
+        return UserResponse.from(user);
+    }
+
+    /** PUT /api/v1/auth/profile — updates the name and returns the DTO. */
+    @Transactional
+    public UserResponse updateProfile(String email, UpdateProfileRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: email=" + email));
+
+        if (request.getName() != null && !request.getName().isBlank()) {
+            user.setFullName(request.getName().trim());
+        }
+        // Only the name is changeable here (email/password excluded by design).
+        return UserResponse.from(userRepository.save(user));
+    }
+
+    private AuthResponse buildAuthResponse(User user) {
+        String token = jwtService.generateToken(user);
+        long expiresInSeconds = jwtService.getExpirationMillis() / 1000;
+        return new AuthResponse(token, expiresInSeconds, UserResponse.from(user));
+    }
+
+    /** Validates the role string; unknown values → 400 (clean JSON, no 500). */
+    private Role parseRole(String rawRole) {
+        if (rawRole == null || rawRole.isBlank()) {
+            throw new BadRequestException("Role is required (STUDENT or TEACHER)");
+        }
+        try {
+            return Role.valueOf(rawRole.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid role: must be STUDENT or TEACHER");
+        }
+    }
+}
