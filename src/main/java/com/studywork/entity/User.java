@@ -1,0 +1,210 @@
+package com.studywork.entity;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.studywork.enums.Role;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * A platform user — either a STUDENT or a TEACHER (the only two roles).
+ * Maps to the {@code users} table created in {@code V1__create_users.sql}.
+ *
+ * <p>{@code toString}/{@code equals}/{@code hashCode} are implemented manually
+ * (permitted by the spec) so that relationship fields are excluded and no
+ * serialization/recursion loops can occur.</p>
+ */
+@Entity
+@Table(name = "users", uniqueConstraints = @UniqueConstraint(columnNames = "email"))
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(name = "full_name", nullable = false, length = 255)
+    private String fullName;
+
+    @Column(name = "email", nullable = false, unique = true, length = 255)
+    private String email;
+
+    /** BCrypt hash — never serialized (spec requirement). */
+    @Column(name = "password", nullable = false, length = 255)
+    @JsonIgnore
+    private String password;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 20)
+    private Role role;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    // ---------------------------------------------------------------------
+    // Relationships (all LAZY; inverse sides ignored by Jackson to prevent
+    // circular JSON — the API exposes DTOs only anyway).
+    // ---------------------------------------------------------------------
+
+    /** Classrooms taught by this user (inverse side of {@code Classroom.teacher}). */
+    @OneToMany(mappedBy = "teacher")
+    @JsonIgnore
+    private List<Classroom> classrooms = new ArrayList<>();
+
+    /** Classroom memberships of this user as a student (inverse of ClassMember.student). */
+    @OneToMany(mappedBy = "student")
+    @JsonIgnore
+    private List<ClassMember> classMembers = new ArrayList<>();
+
+    /** Study tasks owned by this user (inverse of StudyTask.student). */
+    @OneToMany(mappedBy = "student")
+    @JsonIgnore
+    private List<StudyTask> studyTasks = new ArrayList<>();
+
+    /** Study plans owned by this user (inverse of StudyPlan.student). */
+    @OneToMany(mappedBy = "student")
+    @JsonIgnore
+    private List<StudyPlan> studyPlans = new ArrayList<>();
+
+    @PrePersist
+    void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+
+    // Manual implementations (no Lombok) — relationship fields excluded by design.
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof User user)) {
+            return false;
+        }
+        return id != null && id.equals(user.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "User{id=" + id + " , fullName='" + fullName + "', email='" + email
+                + "', role=" + role + ", createdAt=" + createdAt + ", updatedAt=" + updatedAt + "}";
+    }
+
+    // Getters and setters
+
+    public UUID getId() {
+        return id;
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public List<Classroom> getClassrooms() {
+        return classrooms;
+    }
+
+    public void setClassrooms(List<Classroom> classrooms) {
+        this.classrooms = classrooms;
+    }
+
+    public List<ClassMember> getClassMembers() {
+        return classMembers;
+    }
+
+    public void setClassMembers(List<ClassMember> classMembers) {
+        this.classMembers = classMembers;
+    }
+
+    public List<StudyTask> getStudyTasks() {
+        return studyTasks;
+    }
+
+    public void setStudyTasks(List<StudyTask> studyTasks) {
+        this.studyTasks = studyTasks;
+    }
+
+    public List<StudyPlan> getStudyPlans() {
+        return studyPlans;
+    }
+
+    public void setStudyPlans(List<StudyPlan> studyPlans) {
+        this.studyPlans = studyPlans;
+    }
+}

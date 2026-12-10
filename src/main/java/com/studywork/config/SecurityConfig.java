@@ -1,51 +1,93 @@
 package com.studywork.config;
 
+import com.studywork.security.AuthAccessDeniedHandler;
+import com.studywork.security.AuthEntryPoint;
+import com.studywork.security.CustomUserDetailsService;
+import com.studywork.security.JwtAuthenticationFilter;
+import com.studywork.security.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * Spring Security configuration.
+ * Complete Spring Security setup (completed in STEP 8):
  *
- * <p>Skeleton as of STEP 3 — completed in STEP 5 together with JWT authentication
- * (JWT filter, authentication manager, role-based authorization rules for
- * {@code STUDENT} and {@code TEACHER}).</p>
- *
- * <p>Planned shape (documented here so later steps stay consistent):</p>
  * <ul>
- *   <li>stateless session policy (JWT in the {@code Authorization} header),</li>
- *   <li>BCrypt password hashing,</li>
- *   <li>public endpoints: {@code /api/auth/**}, Swagger/OpenAPI, actuator health,</li>
- *   <li>everything else requires an authenticated token with the proper role.</li>
+ *   <li>stateless JWT sessions, CSRF disabled, CORS enabled (CorsConfig),</li>
+ *   <li>public: register, login, Swagger/OpenAPI, actuator health,</li>
+ *   <li>everything else requires an authenticated token,</li>
+ *   <li>{@link JwtAuthenticationFilter} runs before the standard
+ *       username/password filter,</li>
+ *   <li>401 for unauthenticated ({@link AuthEntryPoint}) and 403 for
+ *       forbidden ({@link AuthAccessDeniedHandler}), both in ApiResponse
+ *       format,</li>
+ *   <li>BCrypt password hashing and {@code @PreAuthorize} support via
+ *       {@link EnableMethodSecurity}.</li>
  * </ul>
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtService jwtService,
+            CustomUserDetailsService userDetailsService,
+            AuthEntryPoint authEntryPoint,
+            AuthAccessDeniedHandler accessDeniedHandler) throws Exception {
+
+        JwtAuthenticationFilter jwtAuthenticationFilter =
+                new JwtAuthenticationFilter(jwtService, userDetailsService);
+
         http
-                // JWT is a stateless credential — CSRF protection does not apply.
-                .csrf(csrf -> csrf.disable())
-                // Reuse the CORS rules from CorsConfig (FRONTEND_URL origin).
+                // JWT credentials in a header → CSRF protection does not apply.
+                .csrf(AbstractHttpConfigurer::disable)
+                // CORS rules come from CorsConfig (FRONTEND_URL origin).
                 .cors(cors -> {
                 })
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Public endpoints (refined in STEP 5).
+                        // Public endpoints.
                         .requestMatchers(
-                                "/actuator/health",
-                                "/v3/api-docs/**",
+                                "/api/v1/auth/register",
+                                "/api/v1/auth/login",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html")
+                                "/swagger-ui.html",
+                                "/v3/api-docs/**",
+                                "/actuator/health")
                         .permitAll()
-                        // STEP 5 replaces this with per-role authorization rules.
-                        .anyRequest().permitAll());
+                        // Everything else requires a valid JWT.
+                        .anyRequest().authenticated())
+                // Register the JWT filter before the standard username/password filter.
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(authEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler));
 
         return http.build();
+    }
+
+    /** Stateless JWT architecture — no HTTP session is created. */
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration)
+            throws Exception {
+        return configuration.getAuthenticationManager();
     }
 }
