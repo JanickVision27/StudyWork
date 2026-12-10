@@ -28,4 +28,7 @@ public interface AssignmentRepository extends JpaRepository<Assignment, UUID> {
     Page<Assignment> findByClassroomIdAndStatusNot(UUID classroomId,
                                                    AssignmentStatus status,
                                                    Pageable pageable);
+
+    List<Assignment> findByClassroomIdInAndStatus(List<UUID> classroomIds,
+                                                  AssignmentStatus status);
 }

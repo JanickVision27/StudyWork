@@ -8,6 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -79,6 +80,29 @@ public class GlobalExceptionHandler {
     }
 
     /** Unique-constraint / FK violations surfacing from the database → 409. */
+    /**
+     * Malformed JSON or an unknown enum value (e.g. {@code priority: "HIGH!!"})
+     * must surface as 400, not 500.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNotReadable(
+            HttpMessageNotReadableException ex) {
+        log.warn("Malformed request body: {}", ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "Malformed request body",
+                List.of("Request body is missing, malformed or contains an invalid value"));
+    }
+
+    /**
+     * Upstream Gemini failures: rate limit → 429, timeout → 504, everything
+     * else (invalid key, network, malformed upstream reply) → 502. The
+     * response never contains the API key or upstream payloads.
+     */
+    @ExceptionHandler(AiServiceException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAiService(AiServiceException ex) {
+        log.warn("AI service failure ({}): {}", ex.getStatus(), ex.getMessage());
+        return build(ex.getStatus(), ex.getMessage(), List.of(ex.getMessage()));
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
         String message = "Data integrity violation";

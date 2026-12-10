@@ -26,6 +26,12 @@ public class GeminiConfig {
     /** Base URL of the Gemini generateContent endpoint (overridable for tests). */
     private String baseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
 
+    /** Connection timeout in ms (spec: 10s). */
+    private long connectTimeoutMs = 10_000;
+
+    /** Read timeout in ms (spec: 30s). */
+    private long readTimeoutMs = 30_000;
+
     public String getApiKey() {
         return apiKey;
     }
@@ -48,6 +54,31 @@ public class GeminiConfig {
 
     public void setBaseUrl(String baseUrl) {
         this.baseUrl = baseUrl;
+    }
+
+    /**
+     * AI is enabled only when a non-blank API key is configured. A missing key
+     * degrades gracefully: this returns {@code false}, AI endpoints answer 503
+     * and the core application keeps working (spec requirement).
+     */
+    public boolean isEnabled() {
+        return apiKey != null && !apiKey.isBlank();
+    }
+
+    public long getConnectTimeoutMs() {
+        return connectTimeoutMs;
+    }
+
+    public void setConnectTimeoutMs(long connectTimeoutMs) {
+        this.connectTimeoutMs = connectTimeoutMs;
+    }
+
+    public long getReadTimeoutMs() {
+        return readTimeoutMs;
+    }
+
+    public void setReadTimeoutMs(long readTimeoutMs) {
+        this.readTimeoutMs = readTimeoutMs;
     }
 
     /** Full URL of the {@code generateContent} method for the configured model. */
