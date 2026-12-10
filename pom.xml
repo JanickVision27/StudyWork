@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        StudyWork backend — Spring Boot 3.3.5 (exact version chosen from the 3.3.x line;
+        see IMPLEMENTATION_ASSESSMENT.md). Java 21, Maven, PostgreSQL (Neon), Flyway, JWT.
+    -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.3.5</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.studywork</groupId>
+    <artifactId>studywork-backend</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <name>studywork-backend</name>
+    <description>AI-Powered Student and Teacher Assignment Management Platform — backend</description>
+
+    <properties>
+        <java.version>21</java.version>
+
+        <!--
+          SANDBOX BUILD NOTE (safe to delete on a normal machine):
+          spring-boot-starter-parent maps maven.compiler.release to ${java.version}, which makes
+          maven-compiler-plugin pass the javac "release" option (release 21) to javac. That option
+          requires the JDK's lib/ct.sym signature file, which the minimal Java 21 runtime image
+          available in this build sandbox does not ship. Clearing the property makes
+          maven-compiler-plugin fall back to plain compilation against the running JDK 21 platform
+          classes, which is API-identical here. Compilation still targets Java 21 bytecode.
+        -->
+        <maven.compiler.release></maven.compiler.release>
+
+        <!-- jjwt is not managed by Spring Boot; 0.12.x per project requirements. -->
+        <jjwt.version>0.12.6</jjwt.version>
+        <!-- springdoc-openapi 2.x per project requirements (compatible with Spring Boot 3.3). -->
+        <springdoc.version>2.6.0</springdoc.version>
+    </properties>
+
+    <dependencies>
+        <!-- Web / REST -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Persistence (JPA + JDBC) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!-- Security + JWT -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <!-- Jakarta Bean Validation -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- Actuator (health/metrics endpoints) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Flyway (versions managed by spring-boot-dependencies: 10.10.0) -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+
+        <!-- PostgreSQL (Neon) JDBC driver, runtime scope -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Lombok: optional/provided — annotation processor only, never shipped. -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- JWT (jjwt 0.12.x): API at compile time, implementation at runtime. -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Springdoc OpenAPI (Swagger UI) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- Test stack -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- H2 for the test profile (see src/test/resources/application-test.properties) -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!--
+                      SANDBOX BUILD NOTE (safe to remove on a normal machine):
+                      this environment provides a jlink-minimal Java 21 runtime image that does
+                      not contain the jdk.compiler module, so javax.tools.ToolProvider cannot
+                      see a system Java compiler and in-process compilation is impossible.
+                      Forking lets maven-compiler-plugin invoke the external `javac` executable
+                      (provided via $JAVA_HOME/bin/javac in this sandbox) instead. On a normal
+                      JDK both modes behave identically; fork=true remains fully supported.
+                    -->
+                    <fork>true</fork>
+                    <!--
+                      Compiled explicitly as Java 21 (maven-compiler-plugin would otherwise fall
+                      back to its 1.8 default once the inherited maven.compiler.release property
+                      is cleared above).
+                    -->
+                    <source>21</source>
+                    <target>21</target>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
