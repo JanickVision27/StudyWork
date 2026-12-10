@@ -8,7 +8,8 @@ AI-powered student/teacher assignment platform — backend API.
 - **PostgreSQL** (Neon in production, H2 in PostgreSQL mode for tests)
 - **Flyway** migrations (V1–V12), **Jakarta Validation**, **springdoc** OpenAPI
 - **JWT** (jjwt 0.12, HS256) + **BCrypt** password hashing
-- **Gemini API** integration (planned for AI features)
+- **Gemini API** integration — native v1beta `generateContent` (documented format),
+  graceful degradation when `GEMINI_API_KEY` is missing (AI → 503, core app unaffected)
 - **JUnit 5 / Mockito / AssertJ** tests
 
 ## Run
@@ -59,6 +60,18 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | PUT | `/feedback/{feedbackId}` | original teacher | Update marks/comments (re-validated) |
 | GET | `/feedback/{submissionId}` | owner/teacher | Read feedback |
 | GET | `/feedback/summary?classroomId=` | TEACHER owner | Grading summary (total/graded/pending/average) |
+| POST | `/study-tasks` | STUDENT | Create personal task (optional assignment link, hours > 0) |
+| GET | `/study-tasks` | STUDENT | Own tasks + filters (`status`, `priority`, `dueFrom`, `dueTo`), pagination, whitelisted `sort` |
+| GET | `/study-tasks/upcoming` | STUDENT | Future due, not completed/cancelled, dueDate asc |
+| GET/PUT/DELETE | `/study-tasks/{id}` · `/{id}/status` | owner student | Read/update/delete + validated status transitions (others → 404) |
+| GET | `/dashboard/student` | STUDENT | Classrooms/assignments/overdue/tasks stats (DB-computed, ≤6 queries) |
+| GET | `/dashboard/teacher` | TEACHER | Classrooms/students/assignments/submissions/progress stats |
+| POST | `/ai/assignments/{id}/explain` | enrolled STUDENT | Structured AI explanation (PUBLISHED only) |
+| POST | `/ai/assignments/{id}/breakdown` | enrolled STUDENT | Task suggestions — never auto-saved |
+| POST | `/ai/assignments/{id}/breakdown/tasks` | enrolled STUDENT | Save SELECTED suggestions as linked tasks (dupes skipped) |
+| POST | `/ai/study-plans/generate` | STUDENT | AI plan from real pending tasks → DRAFT (validated ids/dates/hours) |
+| POST | `/ai/study-plans/{id}/approve` · `/revise` | owner student | DRAFT → APPROVED; revise makes a new DRAFT (old → ARCHIVED) |
+| GET | `/ai/study-plans` · `/ai/study-plans/{id}` | owner student | List/view own plans (others → 404) |
 
 Error contract: `400` validation/invitation/role, `401` bad credentials or
 missing/invalid token, `403` forbidden, `404` not found, `409` duplicate email,
@@ -80,8 +93,9 @@ that all 11 tables exist in `information_schema.tables`.
 ## Tests
 
 ```bash
-mvn test        # 67 tests: schema validation (3), auth (12), classrooms (16),
-                # assignments (12), submissions (14), feedback (10)
+mvn test        # 115 tests: schema (3), auth (12), classrooms (16), assignments (12),
+                # submissions (14), feedback (10), study tasks (11), dashboards (4+3),
+                # Gemini client (11), AI features (17), AI degradation (2)
 mvn package     # full build with tests
 ```
 
@@ -90,13 +104,15 @@ mvn package     # full build with tests
 ```
 src/main/java/com/studywork/
 ├── config/       # CORS, OpenAPI, Gemini, Security (JWT filter chain)
-├── controller/   # REST controllers (Auth, Classroom, Assignment, Submission, Feedback)
+├── controller/   # REST controllers (Auth, Classroom, Assignment, Submission, Feedback,
+│                 #   StudyTask, Dashboard, Ai)
 ├── dto/          # request/response DTOs — entities are never exposed
 ├── entity/       # JPA entities (11), mapped 1:1 to the Flyway schema
 ├── enums/        # Role, AssignmentStatus, SubmissionStatus, …
 ├── exception/    # typed exceptions + GlobalExceptionHandler
 ├── repository/   # Spring Data JPA repositories (10)
-├── service/      # business logic (Auth, Classroom, Assignment, Submission, Feedback)
+├── service/      # business logic (Auth, Classroom, Assignment, Submission, Feedback,
+│                 #   StudyTask, Dashboard, Ai)
 └── security/     # JwtService, JwtAuthenticationFilter, entry point, …
 src/main/resources/db/migration/   # V1–V12
 src/test/java/com/studywork/       # schema + per-feature API gate tests

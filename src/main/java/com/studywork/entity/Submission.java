@@ -62,8 +62,12 @@ public class Submission {
     @JsonIgnore
     private List<SubmissionAttempt> attempts = new ArrayList<>();
 
-    /** Inverse side of {@code Feedback.submission} (unique submission_id). */
-    @OneToOne(mappedBy = "submission")
+    /**
+     * Inverse side of {@code Feedback.submission} (unique submission_id).
+     * Explicitly LAZY — the JPA default for {@code @OneToOne} is EAGER, which
+     * caused a per-submission SELECT (N+1) in dashboard queries.
+     */
+    @OneToOne(mappedBy = "submission", fetch = FetchType.LAZY)
     @JsonIgnore
     private Feedback feedback;
 
