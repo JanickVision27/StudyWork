@@ -12,6 +12,8 @@ public interface StudyTaskRepository extends JpaRepository<StudyTask, UUID> {
 
     List<StudyTask> findByStudentId(UUID studentId);
 
+    List<StudyTask> findByAssignmentId(UUID assignmentId);
+
     List<StudyTask> findByStudentIdAndStatus(UUID studentId, StudyTaskStatus status);
 
     List<StudyTask> findByStudentIdAndDueDateBetween(UUID studentId, LocalDateTime start, LocalDateTime end);

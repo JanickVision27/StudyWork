@@ -39,6 +39,26 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | POST | `/auth/login` | public | Obtain JWT → `{ token, tokenType: "Bearer", expiresIn (seconds), user }` |
 | GET | `/auth/me` | Bearer | Current user from the token |
 | PUT | `/auth/profile` | Bearer | Update name → user DTO |
+| POST | `/classrooms` | TEACHER | Create classroom (server-generated 6–8 char join code) |
+| GET | `/classrooms` | Bearer | TEACHER: own · STUDENT: joined classrooms |
+| POST | `/classrooms/join` | STUDENT | Join by code (unknown → 404, inactive → 422, duplicate → 409) |
+| GET/PUT/DELETE | `/classrooms/{id}` | owner/member | Detail (owner or enrolled), update/delete (owner; delete with assignments → deactivate) |
+| GET | `/classrooms/{id}/members` | TEACHER owner | Member list |
+| DELETE | `/classrooms/{id}/members/{studentId}` | TEACHER owner | Remove a member |
+| POST | `/assignments/classroom/{classroomId}` | TEACHER owner | Create (starts DRAFT; marks > 0, future due) |
+| GET | `/assignments` | Bearer | Paginated; TEACHER: own · STUDENT: published of enrolled only |
+| GET | `/assignments/classroom/{classroomId}` | member | Paginated; drafts hidden from students |
+| GET/PUT/DELETE | `/assignments/{id}` | owner/member | Detail/update (owner); delete → archives if submissions exist |
+| POST | `/assignments/{id}/publish` · `/archive` | TEACHER owner | DRAFT → PUBLISHED · → ARCHIVED |
+| POST | `/submissions/assignment/{assignmentId}` | STUDENT enrolled | First submission → attempt #1 (SUBMITTED/LATE) |
+| POST | `/submissions/{id}/resubmit` | owner student | Appends attempt #N+1 (never overwrites; blocked after GRADED) |
+| GET | `/submissions/my/assignment/{assignmentId}` | owner student | Own submission + latest attempt |
+| GET | `/submissions/{id}` · `/{id}/attempts` | owner/teacher | Detail and full attempt history (others → 404) |
+| GET | `/submissions/assignment/{assignmentId}` | TEACHER owner | All submissions for an assignment |
+| POST | `/feedback/{submissionId}` | TEACHER owner | Grade (0 ≤ marks ≤ total; status → GRADED) |
+| PUT | `/feedback/{feedbackId}` | original teacher | Update marks/comments (re-validated) |
+| GET | `/feedback/{submissionId}` | owner/teacher | Read feedback |
+| GET | `/feedback/summary?classroomId=` | TEACHER owner | Grading summary (total/graded/pending/average) |
 
 Error contract: `400` validation/invitation/role, `401` bad credentials or
 missing/invalid token, `403` forbidden, `404` not found, `409` duplicate email,
@@ -60,7 +80,8 @@ that all 11 tables exist in `information_schema.tables`.
 ## Tests
 
 ```bash
-mvn test        # 15 tests: schema validation (3) + auth API end-to-end (12)
+mvn test        # 67 tests: schema validation (3), auth (12), classrooms (16),
+                # assignments (12), submissions (14), feedback (10)
 mvn package     # full build with tests
 ```
 
@@ -69,14 +90,14 @@ mvn package     # full build with tests
 ```
 src/main/java/com/studywork/
 ├── config/       # CORS, OpenAPI, Gemini, Security (JWT filter chain)
-├── controller/   # REST controllers (AuthController, …)
+├── controller/   # REST controllers (Auth, Classroom, Assignment, Submission, Feedback)
 ├── dto/          # request/response DTOs — entities are never exposed
 ├── entity/       # JPA entities (11), mapped 1:1 to the Flyway schema
 ├── enums/        # Role, AssignmentStatus, SubmissionStatus, …
 ├── exception/    # typed exceptions + GlobalExceptionHandler
 ├── repository/   # Spring Data JPA repositories (10)
-├── service/      # business logic (AuthService, …)
+├── service/      # business logic (Auth, Classroom, Assignment, Submission, Feedback)
 └── security/     # JwtService, JwtAuthenticationFilter, entry point, …
 src/main/resources/db/migration/   # V1–V12
-src/test/java/com/studywork/       # SchemaValidationTest, AuthApiTest
+src/test/java/com/studywork/       # schema + per-feature API gate tests
 ```

@@ -15,6 +15,8 @@ public interface ClassMemberRepository extends JpaRepository<ClassMember, UUID> 
 
     List<ClassMember> findByStudentId(UUID studentId);
 
+    List<ClassMember> findByClassroomId(UUID classroomId);
+
     boolean existsByClassroomAndStudent(Classroom classroom, User student);
 
     long countByClassroom(Classroom classroom);
