@@ -1,35 +1,194 @@
 # StudyWork
 
-AI-powered student/teacher assignment platform — backend API.
+AI-powered student/teacher assignment platform — complete backend API.
 
-## Stack
+Students join classrooms with a code, work on published assignments, submit
+(and resubmit) their work, receive teacher grades with feedback, keep personal
+study tasks, and use Gemini-powered AI features (assignment explanations,
+breakdowns, study plans). Teachers create classrooms and assignments, review
+submissions, and grade. Both roles get dashboards whose numbers are computed
+entirely in PostgreSQL.
 
-- **Java 21**, **Spring Boot 3.3.5**, **Maven**
-- **PostgreSQL** (Neon in production, H2 in PostgreSQL mode for tests)
-- **Flyway** migrations (V1–V12), **Jakarta Validation**, **springdoc** OpenAPI
-- **JWT** (jjwt 0.12, HS256) + **BCrypt** password hashing
-- **Gemini API** integration — native v1beta `generateContent` (documented format),
-  graceful degradation when `GEMINI_API_KEY` is missing (AI → 503, core app unaffected)
-- **JUnit 5 / Mockito / AssertJ** tests
+## Features
 
-## Run
+- **Auth** — JWT (HS256) + BCrypt, roles `STUDENT` / `TEACHER` (teacher
+  registration requires a shared invitation code)
+- **Classrooms** — teacher-owned rooms, 7-char join codes, member management
+- **Assignments** — draft → published → archived lifecycle, marks + due-date
+  validation, attachments, drafts hidden from students (404)
+- **Submissions** — append-only attempt history, late detection, resubmission
+  until graded, cross-student isolation (404)
+- **Feedback & grading** — teacher-only, `0 ≤ marks ≤ totalMarks`, status →
+  `GRADED`, grading summary per classroom
+- **Study tasks** — personal CRUD, filters/pagination/sorting, validated status
+  transitions, optional enrollment-checked assignment links
+- **Dashboards** — student & teacher statistics from fixed-count SQL queries
+  (no N+1), no AI involvement
+- **AI (Gemini)** — explain / breakdown / selective task saving / study-plan
+  generate→approve→revise with strict DB-truth validation; graceful 503 when
+  `GEMINI_API_KEY` is missing
+- **Security** — every endpoint enforces authentication, role, ownership and
+  enrollment; violations answer `401/403/404` without leaking existence
 
-```bash
-# Configure environment (see .env.example for the full list)
-export DB_URL=jdbc:postgresql://<host>/<db>?sslmode=require
-export DB_USERNAME=<user>
-export DB_PASSWORD=<password>
-export JWT_SECRET=<at least 32 random bytes>
-export GEMINI_API_KEY=<key>
-export TEACHER_INVITATION_CODE=<code for teacher registration>
-export FRONTEND_URL=http://localhost:5173
+## Technology stack
 
-mvn spring-boot:run
+| Layer | Choice |
+|---|---|
+| Language | Java 21 |
+| Framework | Spring Boot 3.3.5 (Web, Data JPA, Security, Validation, Actuator) |
+| Build | Maven (offline-capable; `mvn -B clean package`) |
+| Database | PostgreSQL (Neon in production), H2 in PostgreSQL mode for tests |
+| Migrations | Flyway (`V1`–`V12`, `src/main/resources/db/migration`) |
+| Auth | jjwt 0.12 (HS256 JWT) + BCrypt password hashing |
+| AI | Gemini native REST `v1beta:generateContent` via `RestClient` |
+| API docs | springdoc-openapi 2.6 (`/v3/api-docs`, `/swagger-ui/index.html`) |
+| Tests | JUnit 5, Mockito, AssertJ, MockMvc, H2 |
+
+## Architecture overview
+
+```
+Client (React :5173 / Postman / Swagger UI)
+   │  Authorization: Bearer <JWT>
+   ▼
+JwtAuthenticationFilter ──► SecurityConfig (stateless, CORS from FRONTEND_URL)
+   ▼
+Controller  (@RestController, validation, envelope {success,message,data,errors})
+   ▼
+Service     (@Transactional, ALL access rules: role → ownership → enrollment,
+   │         business validation, typed exceptions)
+   ▼
+Repository  (Spring Data JPA / JPQL aggregates — dashboards use fixed query counts)
+   ▼
+PostgreSQL  (Flyway-managed schema; UUID PKs, enums as VARCHAR)
 ```
 
-Swagger UI: `http://localhost:8080/swagger-ui.html` · Health: `/actuator/health`
+* **DTOs only** — entities never leave the service layer; responses are
+  `dto/response` classes, requests are `dto/request` classes validated with
+  Jakarta annotations (`@NotNull`, `@Email`, `@Size`, …).
+* **Exceptions** — `ResourceNotFoundException(404)`,
+  `ForbiddenException(403)`, `UnauthorizedException(401)`,
+  `DuplicateResourceException(409)`, `BadRequestException(400)`,
+  `BusinessRuleException(422)`, `AiServiceException(429/504/502)` — all mapped
+  by `GlobalExceptionHandler` to the JSON envelope.
+* **AI layer** — `GeminiClient` (timeouts 10 s connect / 30 s read, status-code
+  mapping, never logs keys or full prompts) → `AiResponseParser` (422 on
+  unparseable) → `AiResponseValidator` (task ids/dates/hours/marks must match
+  the database) → `AiService` (writes only after validation).
 
-## API (base path `/api/v1`)
+## Database overview (Flyway V1–V12)
+
+| Table | Purpose | Key relationships |
+|---|---|---|
+| `users` | accounts (name, email unique, bcrypt password, role) | — |
+| `classrooms` | teacher-owned rooms + unique `join_code` | `teacher_id → users` |
+| `class_members` | student enrolments (`ACTIVE/REMOVED/…`) | `classroom_id → classrooms`, `student_id → users` |
+| `assignments` | tasks given to a class (`DRAFT/PUBLISHED/ARCHIVED`) | `classroom_id → classrooms`, `teacher_id → users` |
+| `assignment_attachments` | attachment links per assignment | `assignment_id → assignments` |
+| `submissions` | one row per (assignment, student) with status | `assignment_id`, `student_id` |
+| `submission_attempts` | append-only attempts (`attempt_number`, content) | `submission_id → submissions` |
+| `feedback` | teacher grade + comments (1:1 with submission) | `submission_id`, `teacher_id` |
+| `study_tasks` | personal tasks (priority/status/hours, optional link) | `student_id → users`, `assignment_id → assignments` |
+| `study_plans` | AI plans (`DRAFT/APPROVED/ARCHIVED`, window, hours/day) | `student_id → users` |
+| `study_plan_items` | scheduled task per plan (date, hours, ai reason) | `study_plan_id`, `study_task_id` |
+
+Conventions: UUID primary keys, enum columns as `VARCHAR`, `TEXT` for
+long-form content, `NUMERIC` for marks/hours, UTC timestamps.
+
+**Migrations** live in `src/main/resources/db/migration` (`V1__…` …
+`V12__…`). Flyway runs automatically at application startup
+(`spring.flyway.enabled=true`). To add a migration: create the next
+`V13__description.sql`, keep it idempotent for fresh databases, and start the
+app — the schema tests (`SchemaValidationTest`) assert the Hibernate entities
+still `validate` against the migrated schema and that every
+`flyway_schema_history` row is `success=true`.
+
+## Environment setup
+
+Copy `.env.example` and fill in real values (never commit secrets):
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `DB_URL` | ✅ | — | JDBC URL, e.g. `jdbc:postgresql://<host>/<db>?sslmode=require` |
+| `DB_USERNAME` | ✅ | — | Database user |
+| `DB_PASSWORD` | ✅ | — | Database password |
+| `JWT_SECRET` | ✅ | — | HMAC-SHA256 secret, **≥ 32 chars** |
+| `JWT_EXPIRATION` | — | `86400000` | Token lifetime in ms (24 h) |
+| `GEMINI_API_KEY` | — | *(empty)* | Google AI Studio key; empty ⇒ AI endpoints answer 503, everything else works |
+| `GEMINI_MODEL` | — | `gemini-1.5-flash` | Any of `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-1.5-flash` |
+| `TEACHER_INVITATION_CODE` | ✅ | — | Shared code teachers must present at registration |
+| `FRONTEND_URL` | — | `http://localhost:5173` | Allowed CORS origin (React dev server) |
+
+### Neon PostgreSQL setup
+
+1. Create a free project at [neon.tech](https://neon.tech) → copy the
+   connection string components into `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`
+   (Neon requires `sslmode=require`):
+   `jdbc:postgresql://ep-xxx.aws.neon.tech:5432/neondb?sslmode=require`
+2. Keep the pooled connection string (Neon's `-pooler` endpoint) if you use
+   one; port 5432 for direct, 5432 for pooled over TCP.
+3. First application start runs all Flyway migrations and creates the schema —
+   no manual SQL needed. Later migrations just drop in as new `V*__*.sql`
+   files.
+
+### How to run
+
+```bash
+# 1. environment
+set -a; source .env; set +a        # or export the variables manually
+
+# 2. build
+mvn -B clean package                # runs the whole test suite
+
+# 3. run (Flyway migrates on startup)
+mvn spring-boot:run
+# …or the packaged jar:
+java -jar target/studywork-backend-1.0.0-SNAPSHOT.jar
+```
+
+The API listens on `http://localhost:8080` (override with `SERVER_PORT`).
+
+### Swagger / OpenAPI
+
+* Swagger UI: <http://localhost:8080/swagger-ui/index.html>
+  (also `/swagger-ui.html` → redirects)
+* Raw spec: <http://localhost:8080/v3/api-docs>
+* Every operation is documented (`@Tag` + `@Operation` summary/description,
+  per-endpoint access rules in each controller javadoc) with request/response
+  schemas and **example request bodies**.
+* Click **Authorize** → paste the JWT from `/api/v1/auth/login`
+  (scheme `bearerAuth`, HTTP bearer, format JWT).
+
+### Authentication guide
+
+1. `POST /api/v1/auth/register` — body
+   `{"name","email","password","role":"STUDENT"}`; teachers add
+   `"invitationCode":"<TEACHER_INVITATION_CODE>"`. Password min 8 chars.
+   → `201 {token, tokenType, expiresIn, user}` (duplicate email → `409`).
+2. `POST /api/v1/auth/login` — `{"email","password"}` → same token shape
+   (bad credentials → `401`).
+3. Call protected endpoints with `Authorization: Bearer <token>`.
+   Missing/invalid/expired tokens → `401` envelope; wrong role → `403`;
+   foreign/hidden resources → `404`.
+
+### Gemini configuration (AI features)
+
+* **Format used:** Google's **native** `v1beta` REST
+  `POST {baseUrl}/{model}:generateContent` with the API key in the
+  `x-goog-api-key` header and `systemInstruction` +
+  `generationConfig.responseMimeType=application/json` (OpenAI-compatible
+  format is *not* used).
+* Timeouts: 10 s connect, 30 s read (configurable). Upstream errors map to
+  safe client responses: `403 → 502`, `429 → 429`, `504/timeout → 504`,
+  network/malformed → `502`, blocked/empty → `422`; the API key and full
+  prompts are never logged.
+* **Missing key ⇒ graceful degradation:** AI endpoints return `503
+  (AI disabled)` and the rest of the app is fully functional.
+* AI never writes unvalidated data: plan items must reference the student's
+  own pending tasks, dates must sit inside the requested window, daily hours
+  must fit `availableHoursPerDay`; breakdown suggestions are returned as
+  proposals and only the ones explicitly POSTed are saved.
+
+## API overview (base path `/api/v1`)
 
 All responses use the envelope `{ success, message, data, errors }`.
 Protected endpoints require `Authorization: Bearer <token>`.
@@ -40,7 +199,7 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | POST | `/auth/login` | public | Obtain JWT → `{ token, tokenType: "Bearer", expiresIn (seconds), user }` |
 | GET | `/auth/me` | Bearer | Current user from the token |
 | PUT | `/auth/profile` | Bearer | Update name → user DTO |
-| POST | `/classrooms` | TEACHER | Create classroom (server-generated 6–8 char join code) |
+| POST | `/classrooms` | TEACHER | Create classroom (server-generated 7-char join code) |
 | GET | `/classrooms` | Bearer | TEACHER: own · STUDENT: joined classrooms |
 | POST | `/classrooms/join` | STUDENT | Join by code (unknown → 404, inactive → 422, duplicate → 409) |
 | GET/PUT/DELETE | `/classrooms/{id}` | owner/member | Detail (owner or enrolled), update/delete (owner; delete with assignments → deactivate) |
@@ -64,7 +223,7 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | GET | `/study-tasks` | STUDENT | Own tasks + filters (`status`, `priority`, `dueFrom`, `dueTo`), pagination, whitelisted `sort` |
 | GET | `/study-tasks/upcoming` | STUDENT | Future due, not completed/cancelled, dueDate asc |
 | GET/PUT/DELETE | `/study-tasks/{id}` · `/{id}/status` | owner student | Read/update/delete + validated status transitions (others → 404) |
-| GET | `/dashboard/student` | STUDENT | Classrooms/assignments/overdue/tasks stats (DB-computed, ≤6 queries) |
+| GET | `/dashboard/student` | STUDENT | Classrooms/assignments/overdue/tasks stats (DB-computed, fixed query count) |
 | GET | `/dashboard/teacher` | TEACHER | Classrooms/students/assignments/submissions/progress stats |
 | POST | `/ai/assignments/{id}/explain` | enrolled STUDENT | Structured AI explanation (PUBLISHED only) |
 | POST | `/ai/assignments/{id}/breakdown` | enrolled STUDENT | Task suggestions — never auto-saved |
@@ -74,46 +233,74 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | GET | `/ai/study-plans` · `/ai/study-plans/{id}` | owner student | List/view own plans (others → 404) |
 
 Error contract: `400` validation/invitation/role, `401` bad credentials or
-missing/invalid token, `403` forbidden, `404` not found, `409` duplicate email,
-`422` business rule, `500` unexpected.
-
-## Schema (Flyway V1–V12)
-
-`users`, `classrooms`, `class_members`, `assignments`, `assignment_attachments`,
-`submissions`, `submission_attempts`, `feedback`, `study_tasks`, `study_plans`,
-`study_plan_items` — UUID primary keys, enum columns as `VARCHAR`, `TEXT` for
-long-form content.
-
-Validation is enforced by tests: the context starts with
-`spring.jpa.hibernate.ddl-auto=validate` against the migrated schema (H2,
-PostgreSQL mode), so any entity/migration mismatch fails the build. The test
-suite also asserts every row in `flyway_schema_history` is `success=true` and
-that all 11 tables exist in `information_schema.tables`.
+missing/invalid/expired token, `403` forbidden, `404` not found/hidden,
+`409` duplicate email or grading, `422` business rule, `429` upstream rate
+limit, `502/504` upstream problems, `503` AI disabled (no key), `500`
+unexpected.
 
 ## Tests
 
 ```bash
-mvn test        # 115 tests: schema (3), auth (12), classrooms (16), assignments (12),
-                # submissions (14), feedback (10), study tasks (11), dashboards (4+3),
-                # Gemini client (11), AI features (17), AI degradation (2)
-mvn package     # full build with tests
+mvn test          # 229 tests, 0 failures (full suite)
+mvn clean test    # clean run
+mvn package       # build + all tests (JAR: target/studywork-backend-1.0.0-SNAPSHOT.jar)
 ```
+
+* **No external services:** unit tests are pure Mockito; integration tests use
+  MockMvc + in-memory H2 (PostgreSQL mode) + a mocked `GeminiClient`.
+* Groups: schema validation, auth/classrooms/assignments/submissions/feedback
+  API gates, study tasks, dashboards (including a **query-count N+1 guard**),
+  Gemini client error mapping, AI feature gates, AI degradation without a key,
+  **service unit tests** (8 classes), **integration suites** (8 classes,
+  Step 22), **security matrix** (`SecurityAccessTest`), **OpenAPI**
+  (`OpenApiTest`).
+* Run one class: `mvn test -Dtest=DashboardQueryCountTest`
+
+## Postman collection
+
+`postman/studywork-collection.json` — 10 folders (Authentication, Users,
+Classrooms, Assignments, Submissions, Feedback and Grading, Study Tasks,
+Study Plans, AI Features, Dashboards), 49 requests with example bodies,
+collection variables (`baseUrl`, `teacherToken`, `studentToken`,
+`classroomId`, `assignmentId`, `submissionId`, `studyTaskId`, `studyPlanId`,
+`joinCode`) and test scripts that store tokens/ids automatically.
+
+Import: Postman → **Import** → *File* → select
+`postman/studywork-collection.json` → run the **Authentication** folder first,
+then the rest in order.
 
 ## Project layout
 
 ```
 src/main/java/com/studywork/
-├── config/       # CORS, OpenAPI, Gemini, Security (JWT filter chain)
-├── controller/   # REST controllers (Auth, Classroom, Assignment, Submission, Feedback,
-│                 #   StudyTask, Dashboard, Ai)
-├── dto/          # request/response DTOs — entities are never exposed
-├── entity/       # JPA entities (11), mapped 1:1 to the Flyway schema
-├── enums/        # Role, AssignmentStatus, SubmissionStatus, …
-├── exception/    # typed exceptions + GlobalExceptionHandler
-├── repository/   # Spring Data JPA repositories (10)
-├── service/      # business logic (Auth, Classroom, Assignment, Submission, Feedback,
-│                 #   StudyTask, Dashboard, Ai)
-└── security/     # JwtService, JwtAuthenticationFilter, entry point, …
+├── ai/            # GeminiClient, AiPromptService, AiResponseParser, AiResponseValidator
+├── config/        # CORS, OpenAPI/Swagger, Gemini, Security (JWT filter chain)
+├── controller/    # REST controllers (@Tag/@Operation + access-rule javadoc)
+├── dto/           # request/response/ai DTOs — entities are never exposed
+├── entity/        # JPA entities (11), mapped 1:1 to the Flyway schema
+├── enums/         # Role, AssignmentStatus, SubmissionStatus, …
+├── exception/     # typed exceptions + GlobalExceptionHandler
+├── repository/    # Spring Data JPA repositories (aggregate queries for dashboards)
+├── service/       # business logic + ALL access-control checks
+└── security/      # JwtService, JwtAuthenticationFilter, AuthEntryPoint
 src/main/resources/db/migration/   # V1–V12
-src/test/java/com/studywork/       # schema + per-feature API gate tests
+src/test/java/com/studywork/       # API gates, security matrix, OpenAPI,
+                                   # service/ unit tests, integration suites
+postman/studywork-collection.json  # importable collection
 ```
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `Failed to configure a DataSource` / `DB_URL` error | Export `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (see `.env.example`) |
+| `JWT_SECRET` / `SignatureException` errors | Set `JWT_SECRET` to ≥ 32 random chars; rotate tokens after changing it |
+| AI endpoints return `503 … disabled` | Expected without `GEMINI_API_KEY` — core features still work; set the key to enable AI |
+| AI endpoints return `429/502/504` | Gemini rate limit / upstream error / timeout — retry later; check `GEMINI_MODEL` |
+| Teacher registration `400 invitation code` | `TEACHER_INVITATION_CODE` must match what the client sends |
+| Port already in use | `SERVER_PORT=8081 mvn spring-boot:run` |
+| `FlywayValidateException` / pending migration | A new `V*.sql` was added but an old checksum differs — never edit applied migrations; add a new version |
+| `Schema-validation: missing table` | Migrations didn't run — check DB credentials and that `spring.flyway.enabled=true` |
+| CORS blocked from React | `FRONTEND_URL=http://localhost:5173` must match the origin exactly |
+| Tests fail with DB errors | Use the test profile (`@ActiveProfiles("test")` is wired in); `mvn clean test` re-seeds H2 automatically |
+| Swagger UI 404 | Use `/swagger-ui/index.html`; docs are public, no token needed for `/v3/api-docs` |

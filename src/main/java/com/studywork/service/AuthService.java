@@ -46,6 +46,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
+    /** Email shape accepted by the service layer (mirrors {@code @Email}). */
+    private static final java.util.regex.Pattern EMAIL_PATTERN =
+            java.util.regex.Pattern.compile(
+                    "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -68,6 +73,21 @@ public class AuthService {
     /** POST /api/v1/auth/register */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        // STEP 20/21: defense in depth — the controller's Jakarta validation
+        // (@Email, @Size) runs first on HTTP calls; these guards keep the
+        // service correct when invoked directly (e.g. from unit tests).
+        if (request.getName() == null || request.getName().isBlank()) {
+            throw new BadRequestException("Name is required");
+        }
+        if (request.getEmail() == null
+                || !EMAIL_PATTERN.matcher(request.getEmail().trim()).matches()) {
+            throw new BadRequestException("Email must be valid");
+        }
+        if (request.getPassword() == null || request.getPassword().length() < 8
+                || request.getPassword().length() > 72) {
+            throw new BadRequestException("Password must be 8 to 72 characters");
+        }
+
         String email = request.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmail(email)) {
             throw new DuplicateResourceException("A user with this email already exists");

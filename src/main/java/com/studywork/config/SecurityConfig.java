@@ -46,7 +46,9 @@ public class SecurityConfig {
             JwtService jwtService,
             CustomUserDetailsService userDetailsService,
             AuthEntryPoint authEntryPoint,
-            AuthAccessDeniedHandler accessDeniedHandler) throws Exception {
+            AuthAccessDeniedHandler accessDeniedHandler,
+            org.springframework.web.cors.CorsConfigurationSource
+                    corsConfigurationSource) throws Exception {
 
         JwtAuthenticationFilter jwtAuthenticationFilter =
                 new JwtAuthenticationFilter(jwtService, userDetailsService);
@@ -54,9 +56,10 @@ public class SecurityConfig {
         http
                 // JWT credentials in a header → CSRF protection does not apply.
                 .csrf(AbstractHttpConfigurer::disable)
-                // CORS rules come from CorsConfig (FRONTEND_URL origin).
-                .cors(cors -> {
-                })
+                // CORS rules come from the CorsConfig.corsConfigurationSource
+                // bean (FRONTEND_URL origin) — also answers preflight OPTIONS
+                // before authentication, which the React dev server needs.
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // Public endpoints.

@@ -7,6 +7,8 @@ import com.studywork.dto.response.ApiResponse;
 import com.studywork.dto.response.ClassMemberResponse;
 import com.studywork.dto.response.ClassroomResponse;
 import com.studywork.service.ClassroomService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,7 +32,23 @@ import java.util.UUID;
  * <p>All endpoints resolve the caller from the JWT principal (email).
  * Access control lives in {@link ClassroomService}: TEACHER-only create,
  * owner-only update/delete/members, STUDENT-only join.</p>
+
+ *
+ * <p><b>Access rules (STEP 20)</b> — enforced in {@code ClassroomService}:
+ * <ul>
+ *   <li>{@code POST /} — JWT + role <b>TEACHER</b> (students → 403).</li>
+ *   <li>{@code GET /} — JWT; students receive only classrooms they are
+ *       enrolled in, teachers only classrooms they own.</li>
+ *   <li>{@code POST /join} — JWT + role <b>STUDENT</b> (teachers → 403);
+ *       unknown join code → 404.</li>
+ *   <li>{@code GET /{id}} — owner teacher <b>or</b> enrolled student
+ *       (403 otherwise).</li>
+ *   <li>{@code PUT /{id}}, {@code DELETE /{id}}, {@code GET /{id}/members},
+ *       {@code DELETE /{id}/members/{studentId}} — <b>owner teacher only</b>
+ *       (any other teacher/student → 403).</li>
+ * </ul>
  */
+@Tag(name = "Classroom")
 @RestController
 @RequestMapping("/api/v1/classrooms")
 public class ClassroomController {
@@ -41,6 +59,7 @@ public class ClassroomController {
         this.classroomService = classroomService;
     }
 
+    @Operation(summary = "Create a classroom", description = "Authenticated TEACHER only. Generates a 7-character join code.")
     @PostMapping
     public ResponseEntity<ApiResponse<ClassroomResponse>> createClassroom(
             @AuthenticationPrincipal UserDetails principal,
@@ -51,6 +70,7 @@ public class ClassroomController {
                 .body(ApiResponse.success("Classroom created", data));
     }
 
+    @Operation(summary = "List my classrooms", description = "STUDENT: enrolled classrooms. TEACHER: classrooms they own.")
     @GetMapping
     public ResponseEntity<ApiResponse<List<ClassroomResponse>>> getClassrooms(
             @AuthenticationPrincipal UserDetails principal) {
@@ -59,6 +79,7 @@ public class ClassroomController {
         return ResponseEntity.ok(ApiResponse.success("Classrooms retrieved", data));
     }
 
+    @Operation(summary = "Join a classroom by code", description = "Authenticated STUDENT only. Unknown code → 404, duplicate → 409.")
     @PostMapping("/join")
     public ResponseEntity<ApiResponse<ClassroomResponse>> joinClassroom(
             @AuthenticationPrincipal UserDetails principal,
@@ -68,6 +89,7 @@ public class ClassroomController {
         return ResponseEntity.ok(ApiResponse.success("Joined classroom", data));
     }
 
+    @Operation(summary = "Get one classroom", description = "Owner teacher or enrolled student; others → 403.")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ClassroomResponse>> getClassroom(
             @AuthenticationPrincipal UserDetails principal,
@@ -77,6 +99,7 @@ public class ClassroomController {
         return ResponseEntity.ok(ApiResponse.success("Classroom retrieved", data));
     }
 
+    @Operation(summary = "Update a classroom", description = "Owner teacher only; others → 403.")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ClassroomResponse>> updateClassroom(
             @AuthenticationPrincipal UserDetails principal,
@@ -87,6 +110,7 @@ public class ClassroomController {
         return ResponseEntity.ok(ApiResponse.success("Classroom updated", data));
     }
 
+    @Operation(summary = "Delete a classroom", description = "Owner teacher only; cascades per assignment/submission rules.")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<ClassroomResponse>> deleteClassroom(
             @AuthenticationPrincipal UserDetails principal,
@@ -96,6 +120,7 @@ public class ClassroomController {
         return ResponseEntity.ok(ApiResponse.success(result.message(), result.data()));
     }
 
+    @Operation(summary = "List classroom members", description = "Owner teacher only.")
     @GetMapping("/{id}/members")
     public ResponseEntity<ApiResponse<List<ClassMemberResponse>>> getMembers(
             @AuthenticationPrincipal UserDetails principal,
@@ -105,6 +130,7 @@ public class ClassroomController {
         return ResponseEntity.ok(ApiResponse.success("Members retrieved", data));
     }
 
+    @Operation(summary = "Remove a student from the classroom", description = "Owner teacher only.")
     @DeleteMapping("/{id}/members/{studentId}")
     public ResponseEntity<ApiResponse<Void>> removeMember(
             @AuthenticationPrincipal UserDetails principal,

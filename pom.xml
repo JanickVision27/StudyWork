@@ -138,12 +138,22 @@
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
-            <scope>test</scope>
+            <!-- runtime scope: used by tests AND by local smoke runs of the
+                 packaged jar (DB_URL=jdbc:h2:mem:...;MODE=PostgreSQL) when no
+                 PostgreSQL/Neon instance is reachable. Production uses Neon
+                 via DB_URL; H2 never appears in compile classpaths. -->
+            <scope>runtime</scope>
         </dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <plugin>
+                <!-- Repackages the executable fat JAR (java -jar). Version is
+                     managed by the spring-boot-starter-parent. -->
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

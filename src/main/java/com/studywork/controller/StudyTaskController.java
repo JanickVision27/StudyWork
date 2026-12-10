@@ -9,6 +9,8 @@ import com.studywork.dto.response.StudyTaskResponse;
 import com.studywork.enums.StudyTaskPriority;
 import com.studywork.enums.StudyTaskStatus;
 import com.studywork.service.StudyTaskService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -32,7 +34,21 @@ import java.util.UUID;
  * Student study-task API (STEP 14): CRUD, status transitions, filtering,
  * pagination and the upcoming-tasks view. Every endpoint is scoped to the
  * authenticated student — foreign tasks return 404.
+
+ *
+ * <p><b>Access rules (STEP 20)</b> — enforced in {@code StudyTaskService}:
+ * <ul>
+ *   <li>Every endpoint requires JWT + role <b>STUDENT</b> (teachers → 403,
+ *       anonymous → 401).</li>
+ *   <li>All reads/writes are scoped to the <b>authenticated owner</b>:
+ *       foreign tasks answer <b>404</b> (no existence leak) for
+ *       GET/PUT/status/DELETE.</li>
+ *   <li>{@code POST} may link an assignment only when the student is
+ *       enrolled in its classroom (403 otherwise; unknown id → 404).</li>
+ *   <li>Completing a task never mutates submissions or assignments.</li>
+ * </ul>
  */
+@Tag(name = "StudyTask")
 @RestController
 @RequestMapping("/api/v1/study-tasks")
 public class StudyTaskController {
@@ -45,6 +61,7 @@ public class StudyTaskController {
         this.studyTaskService = studyTaskService;
     }
 
+    @Operation(summary = "Create a personal study task", description = "STUDENT only; optional assignment link requires enrollment.")
     @PostMapping
     public ResponseEntity<ApiResponse<StudyTaskResponse>> createTask(
             @AuthenticationPrincipal UserDetails principal,
@@ -55,6 +72,7 @@ public class StudyTaskController {
                 .body(ApiResponse.success("Task created", data));
     }
 
+    @Operation(summary = "List my study tasks", description = "STUDENT's own tasks with filters, pagination and whitelisted sorting.")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<StudyTaskResponse>>> getTasks(
             @AuthenticationPrincipal UserDetails principal,
@@ -71,6 +89,7 @@ public class StudyTaskController {
         return ResponseEntity.ok(ApiResponse.success("Tasks retrieved", data));
     }
 
+    @Operation(summary = "List my upcoming tasks", description = "STUDENT's own tasks: future dueDate, not completed/cancelled.")
     @GetMapping("/upcoming")
     public ResponseEntity<ApiResponse<PageResponse<StudyTaskResponse>>> getUpcoming(
             @AuthenticationPrincipal UserDetails principal,
@@ -82,6 +101,7 @@ public class StudyTaskController {
         return ResponseEntity.ok(ApiResponse.success("Upcoming tasks retrieved", data));
     }
 
+    @Operation(summary = "Get one of my study tasks", description = "Owning student only; foreign tasks → 404.")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<StudyTaskResponse>> getTask(
             @AuthenticationPrincipal UserDetails principal,
@@ -91,6 +111,7 @@ public class StudyTaskController {
         return ResponseEntity.ok(ApiResponse.success("Task retrieved", data));
     }
 
+    @Operation(summary = "Update one of my study tasks", description = "Owning student; never modifies linked assignment data.")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<StudyTaskResponse>> updateTask(
             @AuthenticationPrincipal UserDetails principal,
@@ -101,6 +122,7 @@ public class StudyTaskController {
         return ResponseEntity.ok(ApiResponse.success("Task updated", data));
     }
 
+    @Operation(summary = "Change a task's status", description = "Owning student; validated transition matrix (invalid → 422).")
     @PutMapping("/{id}/status")
     public ResponseEntity<ApiResponse<StudyTaskResponse>> updateStatus(
             @AuthenticationPrincipal UserDetails principal,
@@ -111,6 +133,7 @@ public class StudyTaskController {
         return ResponseEntity.ok(ApiResponse.success("Task status updated", data));
     }
 
+    @Operation(summary = "Delete one of my study tasks", description = "Owning student only.")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteTask(
             @AuthenticationPrincipal UserDetails principal,
