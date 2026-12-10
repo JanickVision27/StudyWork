@@ -27,33 +27,21 @@ for an AI-powered student/teacher assignment platform.
 
 ## 2. Folder structure
 
-```
+```text
 StudyWork/
-├── pom.xml                        # Spring Boot parent 3.3.5, springdoc, h2(runtime), jjwt, boot plugin
-├── README.md                      # full onboarding guide (run, Swagger, auth, Neon, Postman, troubleshooting)
-├── .env.example                   # every environment variable with defaults
-├── postman/studywork-collection.json   # 10 folders, 49 requests, auto token/id variables
-├── scripts/mock_gemini.py         # local Gemini stub for offline smoke runs
-└── src/
-    ├── main/java/com/studywork/
-    │   ├── StudyWorkApplication.java
-    │   ├── ai/            GeminiClient · AiPromptService · AiResponseParser · AiResponseValidator
-    │   ├── config/        SecurityConfig · CorsConfig · OpenApiConfig · GeminiConfig
-    │   ├── controller/    Auth · Classroom · Assignment · Submission · Feedback · StudyTask · Dashboard · Ai
-    │   ├── dto/           request/ response/ ai/   (entities never exposed)
-    │   ├── entity/        11 JPA entities, UUID PKs
-    │   ├── enums/         Role · AssignmentStatus · SubmissionStatus · …
-    │   ├── exception/     typed exceptions + GlobalExceptionHandler
-    │   ├── repository/    Spring Data JPA (+ fixed-shape dashboard aggregates)
-    │   ├── security/      JwtService · JwtAuthenticationFilter · AuthEntryPoint · CustomUserDetailsService
-    │   └── service/       all business logic AND all access-control checks
-    ├── main/resources/
-    │   ├── application.properties          # env-driven config, ddl-auto=validate, flyway on
-    │   └── db/migration/  V1__…V12__        # schema, enums-as-varchar, indexes/constraints
-    └── test/java/com/studywork/
-        ├── <feature>ApiTest / IntegrationTest  # MockMvc + H2 + envelope asserts
-        ├── SecurityAccessTest · OpenApiTest · SchemaValidationTest · DashboardQueryCountTest
-        └── service/*ServiceTest                # 8 Mockito unit suites (no external calls)
+|-- backend/
+|   |-- pom.xml
+|   |-- .env.example
+|   |-- src/main/java/com/studywork/
+|   |-- src/main/resources/db/migration/
+|   |-- src/test/java/com/studywork/
+|   |-- postman/studywork-collection.json
+|   |-- scripts/mock_gemini.py
+|   `-- target/                         # Maven build output
+|-- frontend/                           # empty placeholder for the future frontend
+|-- README.md
+|-- FINAL_REPORT.md
+`-- IMPLEMENTATION_ASSESSMENT.md
 ```
 
 ## 3. Database schema & migrations
@@ -152,7 +140,7 @@ unless the student POSTs them.
 mvn clean test     →  Tests run: 229, Failures: 0, Errors: 0, Skipped: 0
 mvn clean package  →  Tests run: 229, Failures: 0, Errors: 0, Skipped: 0
                      BUILD SUCCESS
-                     target/studywork-backend-1.0.0-SNAPSHOT.jar
+                     backend/target/studywork-backend-1.0.0-SNAPSHOT.jar
 ```
 
 | Suite | Tests | | Suite | Tests |
@@ -213,7 +201,7 @@ only sleeps are deliberate (late-submission latch, dashboard overdue latch).
    bundled H2 in PostgreSQL mode with the real Flyway scripts and
    `ddl-auto=validate` (same path the test suite uses). Pointing `DB_URL` at
    Neon needs no code change; that is the production configuration.
-2. **Gemini was stubbed** (`scripts/mock_gemini.py`, chunked-aware) for the
+2. **Gemini was stubbed** (`backend/scripts/mock_gemini.py`, chunked-aware) for the
    offline smoke run — the real `GeminiClient`/prompt/validation code ran
    end-to-end; only the upstream HTTP hop is stubbed. Real usage needs
    `GEMINI_API_KEY` + outbound access to `generativelanguage.googleapis.com`.
@@ -226,7 +214,8 @@ only sleeps are deliberate (late-submission latch, dashboard overdue latch).
 ## 10. Run commands
 
 ```bash
-# environment (see .env.example)
+# Run from backend/; environment template is backend/.env.example
+cd backend
 export DB_URL='jdbc:postgresql://<neon-host>/<db>?sslmode=require'
 export DB_USERNAME=<user>  export DB_PASSWORD=<pass>
 export JWT_SECRET='<≥32 random chars>'
@@ -244,6 +233,7 @@ java -jar target/studywork-backend-1.0.0-SNAPSHOT.jar
 Offline smoke (no Postgres, no Gemini) — what this report verified:
 
 ```bash
+cd backend
 DB_URL='jdbc:h2:mem:live;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE' DB_USERNAME=sa DB_PASSWORD= \
 JWT_SECRET='smoke-secret-key-0123456789abcdef0123456789abcdef' \
 TEACHER_INVITATION_CODE=TEST-TEACHER-CODE GEMINI_API_KEY=smoke \
@@ -278,7 +268,7 @@ python3 scripts/mock_gemini.py 9099 &
    axios response interceptor can branch on `data.success` and surface
    `data.message`. Errors: 401 → redirect to login, 403/404 → toast, 422 →
    show `data.message` (business rule), 409 → duplicate conflict.
-5. Import `postman/studywork-collection.json` for ready-made request bodies
+5. Import `backend/postman/studywork-collection.json` for ready-made request bodies
    while building the UI.
 
 ---

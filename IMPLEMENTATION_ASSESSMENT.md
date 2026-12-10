@@ -87,7 +87,7 @@ These assumptions are documented in code comments where implemented.
      (from an OpenJDK 21 `jdk.compiler.jmod`) plus `jdk.internal.opt.CommandLine`
      (compiled from OpenJDK sources) are installed at `~/.tooling/javac/` and exposed
      through a `javac` shim at `$JAVA_HOME/bin/javac` (see the comment in the shim and
-     the `maven-compiler-plugin` note in `pom.xml`).
+     the `maven-compiler-plugin` note in `backend/pom.xml`).
    - **Apache Maven 3.9.9 (binary distribution)**: vendored inside public GitHub
      repositories (e.g. `cardano-foundation/originatenavio` contains
      `apache-maven-3.9.9/{bin,lib,conf}`) — installed at `~/.tooling/apache-maven-3.9.9`
@@ -99,8 +99,8 @@ These assumptions are documented in code comments where implemented.
      `.m2` directory (discovered via GitHub code search for `_remote.repositories`
      files next to `org/springframework/boot/spring-boot/3.3.x`), plus
      `~/.m2/settings.xml` with `<offline>true</offline>` — no code changes required,
-     purely an environment concern. The project's `pom.xml` stays fully standard.
-   - The project itself stays fully standard: `pom.xml` declares the normal
+     purely an environment concern. The project's `backend/pom.xml` stays fully standard.
+   - The project itself stays fully standard: `backend/pom.xml` declares the normal
      dependencies; no repositories are removed from the POM, so on a normal machine
      `mvn compile` resolves from Maven Central as usual.
 4. **Neon PostgreSQL connectivity** — Neon is unreachable from this sandbox, so DB

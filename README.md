@@ -38,7 +38,7 @@ entirely in PostgreSQL.
 | Framework | Spring Boot 3.3.5 (Web, Data JPA, Security, Validation, Actuator) |
 | Build | Maven (offline-capable; `mvn -B clean package`) |
 | Database | PostgreSQL (Neon in production), H2 in PostgreSQL mode for tests |
-| Migrations | Flyway (`V1`–`V12`, `src/main/resources/db/migration`) |
+| Migrations | Flyway (`V1`–`V12`, `backend/src/main/resources/db/migration`) |
 | Auth | jjwt 0.12 (HS256 JWT) + BCrypt password hashing |
 | AI | Gemini native REST `v1beta:generateContent` via `RestClient` |
 | API docs | springdoc-openapi 2.6 (`/v3/api-docs`, `/swagger-ui/index.html`) |
@@ -94,7 +94,7 @@ PostgreSQL  (Flyway-managed schema; UUID PKs, enums as VARCHAR)
 Conventions: UUID primary keys, enum columns as `VARCHAR`, `TEXT` for
 long-form content, `NUMERIC` for marks/hours, UTC timestamps.
 
-**Migrations** live in `src/main/resources/db/migration` (`V1__…` …
+**Migrations** live in `backend/src/main/resources/db/migration` (`V1__…` …
 `V12__…`). Flyway runs automatically at application startup
 (`spring.flyway.enabled=true`). To add a migration: create the next
 `V13__description.sql`, keep it idempotent for fresh databases, and start the
@@ -104,7 +104,7 @@ still `validate` against the migrated schema and that every
 
 ## Environment setup
 
-Copy `.env.example` and fill in real values (never commit secrets):
+Copy `backend/.env.example` to `backend/.env` and fill in real values (never commit secrets):
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
@@ -133,6 +133,9 @@ Copy `.env.example` and fill in real values (never commit secrets):
 ### How to run
 
 ```bash
+# Run these commands from the backend directory
+cd backend
+
 # 1. environment
 set -a; source .env; set +a        # or export the variables manually
 
@@ -241,6 +244,7 @@ unexpected.
 ## Tests
 
 ```bash
+cd backend
 mvn test          # 229 tests, 0 failures (full suite)
 mvn clean test    # clean run
 mvn package       # build + all tests (JAR: target/studywork-backend-1.0.0-SNAPSHOT.jar)
@@ -258,7 +262,7 @@ mvn package       # build + all tests (JAR: target/studywork-backend-1.0.0-SNAPS
 
 ## Postman collection
 
-`postman/studywork-collection.json` — 10 folders (Authentication, Users,
+`backend/postman/studywork-collection.json` — 10 folders (Authentication, Users,
 Classrooms, Assignments, Submissions, Feedback and Grading, Study Tasks,
 Study Plans, AI Features, Dashboards), 49 requests with example bodies,
 collection variables (`baseUrl`, `teacherToken`, `studentToken`,
@@ -266,39 +270,37 @@ collection variables (`baseUrl`, `teacherToken`, `studentToken`,
 `joinCode`) and test scripts that store tokens/ids automatically.
 
 Import: Postman → **Import** → *File* → select
-`postman/studywork-collection.json` → run the **Authentication** folder first,
+`backend/postman/studywork-collection.json` → run the **Authentication** folder first,
 then the rest in order.
 
 ## Project layout
 
-```
-src/main/java/com/studywork/
-├── ai/            # GeminiClient, AiPromptService, AiResponseParser, AiResponseValidator
-├── config/        # CORS, OpenAPI/Swagger, Gemini, Security (JWT filter chain)
-├── controller/    # REST controllers (@Tag/@Operation + access-rule javadoc)
-├── dto/           # request/response/ai DTOs — entities are never exposed
-├── entity/        # JPA entities (11), mapped 1:1 to the Flyway schema
-├── enums/         # Role, AssignmentStatus, SubmissionStatus, …
-├── exception/     # typed exceptions + GlobalExceptionHandler
-├── repository/    # Spring Data JPA repositories (aggregate queries for dashboards)
-├── service/       # business logic + ALL access-control checks
-└── security/      # JwtService, JwtAuthenticationFilter, AuthEntryPoint
-src/main/resources/db/migration/   # V1–V12
-src/test/java/com/studywork/       # API gates, security matrix, OpenAPI,
-                                   # service/ unit tests, integration suites
-postman/studywork-collection.json  # importable collection
+```text
+StudyWork/
+|-- backend/
+|   |-- pom.xml
+|   |-- .env.example
+|   |-- src/main/java/com/studywork/       # application code
+|   |-- src/main/resources/db/migration/   # V1-V12
+|   |-- src/test/java/com/studywork/       # API, security, service, integration tests
+|   |-- postman/studywork-collection.json
+|   `-- scripts/mock_gemini.py
+|-- frontend/                              # empty placeholder for the future frontend
+|-- README.md
+|-- FINAL_REPORT.md
+`-- IMPLEMENTATION_ASSESSMENT.md
 ```
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| `Failed to configure a DataSource` / `DB_URL` error | Export `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (see `.env.example`) |
+| `Failed to configure a DataSource` / `DB_URL` error | Export `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (see `backend/.env.example`) |
 | `JWT_SECRET` / `SignatureException` errors | Set `JWT_SECRET` to ≥ 32 random chars; rotate tokens after changing it |
 | AI endpoints return `503 … disabled` | Expected without `GEMINI_API_KEY` — core features still work; set the key to enable AI |
 | AI endpoints return `429/502/504` | Gemini rate limit / upstream error / timeout — retry later; check `GEMINI_MODEL` |
 | Teacher registration `400 invitation code` | `TEACHER_INVITATION_CODE` must match what the client sends |
-| Port already in use | `SERVER_PORT=8081 mvn spring-boot:run` |
+| Port already in use | From `backend/`, run `SERVER_PORT=8081 mvn spring-boot:run` |
 | `FlywayValidateException` / pending migration | A new `V*.sql` was added but an old checksum differs — never edit applied migrations; add a new version |
 | `Schema-validation: missing table` | Migrations didn't run — check DB credentials and that `spring.flyway.enabled=true` |
 | CORS blocked from React | `FRONTEND_URL=http://localhost:5173` must match the origin exactly |
