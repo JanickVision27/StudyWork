@@ -7,6 +7,8 @@ import com.studywork.dto.response.ApiResponse;
 import com.studywork.dto.response.AuthResponse;
 import com.studywork.dto.response.UserResponse;
 import com.studywork.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,7 +36,17 @@ import org.springframework.web.bind.annotation.RestController;
  * valid Bearer token. All responses use the {@link ApiResponse} envelope; the
  * principal is {@link UserDetails} with username = email (see
  * {@code CustomUserDetailsService}).</p>
+
+ *
+ * <p><b>Access rules (STEP 20)</b> — enforced by the JWT filter + services:
+ * <ul>
+ *   <li>{@code POST /register}, {@code POST /login} — <b>public</b> (no JWT).</li>
+ *   <li>{@code GET /me}, {@code PUT /profile} — any authenticated user
+ *       (valid, non-expired JWT; missing/invalid/expired → 401). No role
+ *       restriction; email/password changes are not exposed here.</li>
+ * </ul>
  */
+@Tag(name = "Authentication")
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -45,6 +57,7 @@ public class AuthController {
         this.authService = authService;
     }
 
+    @Operation(summary = "Register a new user", description = "Public. STUDENT or TEACHER (with valid invitationCode). Returns JWT + user.")
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse>> register(
             @Valid @RequestBody RegisterRequest request) {
@@ -53,6 +66,7 @@ public class AuthController {
                 .body(ApiResponse.success("Registration successful", data));
     }
 
+    @Operation(summary = "Log in with email and password", description = "Public. Returns a JWT valid for app.jwt.expiration ms.")
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(
             @Valid @RequestBody LoginRequest request) {
@@ -60,6 +74,7 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Login successful", data));
     }
 
+    @Operation(summary = "Get the current user", description = "Any authenticated user (valid JWT, any role).")
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserResponse>> me(
             @AuthenticationPrincipal UserDetails principal) {
@@ -67,6 +82,7 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Profile retrieved", data));
     }
 
+    @Operation(summary = "Update the current user's name", description = "Any authenticated user. Email/password are not changeable here.")
     @PutMapping("/profile")
     public ResponseEntity<ApiResponse<UserResponse>> updateProfile(
             @AuthenticationPrincipal UserDetails principal,

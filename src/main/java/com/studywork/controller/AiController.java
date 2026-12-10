@@ -9,6 +9,8 @@ import com.studywork.dto.response.ApiResponse;
 import com.studywork.dto.response.StudyPlanResponse;
 import com.studywork.dto.response.StudyTaskResponse;
 import com.studywork.service.AiService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,7 +41,24 @@ import java.util.UUID;
  *
  * <p>All endpoints require authentication; the service enforces student
  * role, enrolment and ownership (foreign resources → 404).</p>
+
+ *
+ * <p><b>Access rules (STEP 20)</b> — enforced in {@code AiService}:
+ * <ul>
+ *   <li>{@code POST /assignments/{id}/explain},
+ *       {@code POST /assignments/{id}/breakdown},
+ *       {@code POST /assignments/{id}/breakdown/tasks} — JWT + role
+ *       <b>STUDENT</b> <b>enrolled</b> in the assignment's classroom
+ *       (unenrolled → 403) and assignment <b>PUBLISHED</b> (draft → 404).</li>
+ *   <li>{@code POST /study-plans/generate} — STUDENT with at least one
+ *       pending task (validation failures → 400/422 before any AI call).</li>
+ *   <li>{@code POST /study-plans/{id}/approve}, {@code .../revise},
+ *       {@code GET /study-plans/{id}} — the <b>owning student only</b>
+ *       (others → 404, teachers → 403); approve/revise require DRAFT.</li>
+ *   <li>{@code GET /study-plans} — returns only the caller's own plans.</li>
+ * </ul>
  */
+@Tag(name = "Ai")
 @RestController
 @RequestMapping("/api/v1/ai")
 public class AiController {
@@ -52,6 +71,7 @@ public class AiController {
 
     // ---------- STEP 17 ----------
 
+    @Operation(summary = "AI: explain a published assignment", description = "Enrolled STUDENT; PUBLISHED only; structured 7-field answer.")
     @PostMapping("/assignments/{id}/explain")
     public ResponseEntity<ApiResponse<AssignmentExplanationResponse>> explain(
             @AuthenticationPrincipal UserDetails principal,
@@ -63,6 +83,7 @@ public class AiController {
 
     // ---------- STEP 18 ----------
 
+    @Operation(summary = "AI: break an assignment into task suggestions", description = "Enrolled STUDENT; suggestions only — nothing is saved.")
     @PostMapping("/assignments/{id}/breakdown")
     public ResponseEntity<ApiResponse<AssignmentBreakdownResponse>> breakdown(
             @AuthenticationPrincipal UserDetails principal,
@@ -73,6 +94,7 @@ public class AiController {
                 ApiResponse.success("Breakdown generated (not saved)", data));
     }
 
+    @Operation(summary = "Save selected breakdown suggestions", description = "Enrolled STUDENT; only the submitted suggestions become linked tasks (dupes skipped).")
     @PostMapping("/assignments/{id}/breakdown/tasks")
     public ResponseEntity<ApiResponse<List<StudyTaskResponse>>> saveBreakdownTasks(
             @AuthenticationPrincipal UserDetails principal,
@@ -86,6 +108,7 @@ public class AiController {
 
     // ---------- STEP 19 ----------
 
+    @Operation(summary = "AI: generate a study plan (DRAFT)", description = "STUDENT with pending tasks; window/hours/task-ids validated before saving.")
     @PostMapping("/study-plans/generate")
     public ResponseEntity<ApiResponse<StudyPlanResponse>> generateStudyPlan(
             @AuthenticationPrincipal UserDetails principal,
@@ -96,6 +119,7 @@ public class AiController {
                 .body(ApiResponse.success("Study plan generated as draft", data));
     }
 
+    @Operation(summary = "Approve a draft study plan", description = "Owning student; DRAFT → APPROVED.")
     @PostMapping("/study-plans/{id}/approve")
     public ResponseEntity<ApiResponse<StudyPlanResponse>> approveStudyPlan(
             @AuthenticationPrincipal UserDetails principal,
@@ -105,6 +129,7 @@ public class AiController {
         return ResponseEntity.ok(ApiResponse.success("Study plan approved", data));
     }
 
+    @Operation(summary = "Revise a draft study plan", description = "Owning student; DRAFT only; old plan kept as ARCHIVED history.")
     @PostMapping("/study-plans/{id}/revise")
     public ResponseEntity<ApiResponse<StudyPlanResponse>> reviseStudyPlan(
             @AuthenticationPrincipal UserDetails principal,
@@ -116,6 +141,7 @@ public class AiController {
                 ApiResponse.success("Study plan revised (new draft version)", data));
     }
 
+    @Operation(summary = "Get one of my study plans", description = "Owning student only; others → 404.")
     @GetMapping("/study-plans/{id}")
     public ResponseEntity<ApiResponse<StudyPlanResponse>> getStudyPlan(
             @AuthenticationPrincipal UserDetails principal,
@@ -125,6 +151,7 @@ public class AiController {
         return ResponseEntity.ok(ApiResponse.success("Study plan retrieved", data));
     }
 
+    @Operation(summary = "List my study plans", description = "Only the caller's own plans.")
     @GetMapping("/study-plans")
     public ResponseEntity<ApiResponse<List<StudyPlanResponse>>> listStudyPlans(
             @AuthenticationPrincipal UserDetails principal) {
