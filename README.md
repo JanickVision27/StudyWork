@@ -66,10 +66,10 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open `http://localhost:5173`. The frontend API URL is in `frontend/.env` and
-defaults to `http://localhost:8080/api/v1`; the Vite proxy is also configured
-for `/api` if you switch the URL to `/api/v1`. The backend CORS origin defaults
-to `http://localhost:5173`.
+Open `http://localhost:5173`. For local development, `frontend/.env` uses the
+same-origin API path `/api/v1`; Vite proxies `/api` requests to the backend at
+`http://localhost:8080`. This avoids browser CORS and localhost/127.0.0.1
+hostname mismatches.
 
 ### Frontend routes
 
@@ -160,7 +160,7 @@ Use the root `.env.example` as the single reference. Put database and backend se
 | `GEMINI_MODEL` | — | `gemini-3.5-flash-lite` | Verified with the native Gemini API |
 | `TEACHER_INVITATION_CODE` | ✅ | — | Shared code teachers must present at registration |
 | `FRONTEND_URL` | — | `http://localhost:5173` | Allowed CORS origin (React dev server) |
-| `VITE_API_BASE_URL` | — | `http://localhost:8080/api/v1` | Frontend API URL (in `frontend/.env`) |
+| `VITE_API_BASE_URL` | — | `/api/v1` | Frontend API URL in `frontend/.env` (Vite proxies it locally) |
 
 ### Neon PostgreSQL setup
 
