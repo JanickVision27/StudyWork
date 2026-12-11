@@ -1,66 +1,181 @@
 import { Route, Routes } from 'react-router-dom'
-import AppShell from '@/components/layout/AppShell'
+import DashboardLayout from '@/components/layout/DashboardLayout'
 import Home from '@/pages/shared/Home'
 import Login from '@/pages/auth/Login'
-import Register from '@/pages/auth/Register'
 import NotFound from '@/pages/shared/NotFound'
+import Register from '@/pages/auth/Register'
+import AssignmentDetails from '@/pages/student/AssignmentDetails'
+import ClassroomDetails from '@/pages/student/ClassroomDetails'
+import MyClassrooms from '@/pages/student/MyClassrooms'
+import MySubmissions from '@/pages/student/MySubmissions'
+import Profile from '@/pages/shared/Profile'
+import StudentAssignments from '@/pages/student/StudentAssignments'
 import StudentDashboard from '@/pages/student/StudentDashboard'
+import StudyPlans from '@/pages/student/StudyPlans'
+import StudyTasks from '@/pages/student/StudyTasks'
+import TeacherAssignments from '@/pages/teacher/TeacherAssignments'
+import TeacherClassrooms from '@/pages/teacher/TeacherClassrooms'
 import TeacherDashboard from '@/pages/teacher/TeacherDashboard'
+import TeacherGrading from '@/pages/teacher/TeacherGrading'
+import TeacherSubmissions from '@/pages/teacher/TeacherSubmissions'
 import ProtectedRoute from './ProtectedRoute'
 import RoleBasedRoute from './RoleBasedRoute'
 
 /**
  * Route table.
  *
- * Layers
- * ------
- * PUBLIC   `/`, `/login`, `/register` — no auth needed.
- * PROTECTED everything below is wrapped in `ProtectedRoute` (redirects to
- *            `/login` when there is no valid session).
- * ROLE     each branch is additionally wrapped in `RoleBasedRoute` so a
- *            student cannot open `/teacher/*` and a teacher cannot open
- *            `/student/*` (they are sent to their own dashboard instead).
- * LAYOUT   both branches render inside `AppShell` (brand + role nav + logout).
- * 404      `*` → `NotFound`.
+ * Public  → `/`, `/login`, `/register`
+ * Private → `/student/*` (STUDENT only) and `/teacher/*` (TEACHER only),
+ *           all rendered inside `DashboardLayout` (sidebar + header + drawer).
+ * `*`     → NotFound
  *
- * Post-login redirect target is `roleHomePath(role)` (`/student` or `/teacher`).
- * Later steps add pages as children of the two `RoleBasedRoute` branches and
- * register the matching entry in `NAV_ITEMS` (`components/layout/AppShell.tsx`).
+ * `ProtectedRoute` as a layout route renders `<Outlet/>`; `RoleBasedRoute`
+ * guards each branch and redirects a signed-in user to their own home when
+ * they open the other role's area — so the layout always renders with a
+ * role the guard has already approved.
  */
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* ---------- Public ---------- */}
+      {/* Public */}
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      {/* ---------- Protected ---------- */}
-      <Route element={<ProtectedRoute />}>
-        {/* Student area — /student/* */}
+      {/* Authenticated shell — one layout wraps both role groups. */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        {/* Student */}
         <Route
+          path="/student"
           element={
             <RoleBasedRoute role="STUDENT">
-              <AppShell />
+              <StudentDashboard />
             </RoleBasedRoute>
           }
-        >
-          <Route path="/student" element={<StudentDashboard />} />
-        </Route>
-
-        {/* Teacher area — /teacher/* */}
+        />
         <Route
+          path="/student/classrooms"
+          element={
+            <RoleBasedRoute role="STUDENT">
+              <MyClassrooms />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/student/classrooms/:id"
+          element={
+            <RoleBasedRoute role="STUDENT">
+              <ClassroomDetails />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/student/assignments"
+          element={
+            <RoleBasedRoute role="STUDENT">
+              <StudentAssignments />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/student/assignments/:id"
+          element={
+            <RoleBasedRoute role="STUDENT">
+              <AssignmentDetails />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/student/tasks"
+          element={
+            <RoleBasedRoute role="STUDENT">
+              <StudyTasks />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/student/plans"
+          element={
+            <RoleBasedRoute role="STUDENT">
+              <StudyPlans />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/student/submissions"
+          element={
+            <RoleBasedRoute role="STUDENT">
+              <MySubmissions />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/student/profile"
+          element={
+            <RoleBasedRoute role="STUDENT">
+              <Profile />
+            </RoleBasedRoute>
+          }
+        />
+
+        {/* Teacher */}
+        <Route
+          path="/teacher"
           element={
             <RoleBasedRoute role="TEACHER">
-              <AppShell />
+              <TeacherDashboard />
             </RoleBasedRoute>
           }
-        >
-          <Route path="/teacher" element={<TeacherDashboard />} />
-        </Route>
+        />
+        <Route
+          path="/teacher/classrooms"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <TeacherClassrooms />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/teacher/assignments"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <TeacherAssignments />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/teacher/submissions"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <TeacherSubmissions />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/teacher/grading"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <TeacherGrading />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/teacher/profile"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <Profile />
+            </RoleBasedRoute>
+          }
+        />
       </Route>
 
-      {/* ---------- 404 ---------- */}
+      {/* Catch-all */}
       <Route path="*" element={<NotFound />} />
     </Routes>
   )

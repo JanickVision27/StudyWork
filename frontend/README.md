@@ -50,14 +50,20 @@ src/
 │   │               Card, Toast
 │   ├── cards/      AssignmentCard, ClassroomCard, StudyTaskCard,
 │   │               StatCard, SubmissionCard
-│   └── layout/     AppShell (brand + role navigation + logout)
-├── context/        AuthContext (session, role, login/register/logout)
-├── hooks/          shared React hooks
+│   ├── layout/     DashboardLayout, Sidebar, Header, MobileNavigation,
+│   │               navigation (single source of truth for nav + crumbs)
+│   ├── ai/         AiPanel (explain / breakdown tabs)
+│   ├── assignment/ SubmitAssignmentModal
+│   └── classroom/  JoinClassroomModal
+├── context/        AuthContext (session, role, login/register/logout),
+│                   LayoutContext (drawer state, page breadcrumbs)
+├── hooks/          useDocumentTitle and shared React hooks
 ├── pages/
 │   ├── auth/       Login, Register
-│   ├── student/    student area
-│   ├── teacher/    teacher area
-│   └── shared/     Home (landing), NotFound (404)
+│   ├── student/    dashboard, classrooms + detail, assignments + detail,
+│   │               study tasks, AI study planner, my submissions
+│   ├── teacher/    dashboard, classrooms, assignments, submissions, grading
+│   └── shared/     Home (landing), NotFound (404), Profile (both roles)
 ├── routes/         AppRoutes, ProtectedRoute, RoleBasedRoute
 ├── services/       api.ts (Axios + interceptors) and one module per resource
 ├── types/          request/response DTOs mirroring the backend

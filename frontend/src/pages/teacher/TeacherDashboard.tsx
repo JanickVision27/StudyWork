@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   BookOpen,
@@ -25,6 +26,7 @@ import StatCard from '@/components/cards/StatCard'
 import { dashboardService } from '@/services/dashboardService'
 import { formatDate, formatRelative } from '@/utils/dates'
 import useDocumentTitle from '@/hooks/useDocumentTitle'
+import { usePageCrumbs } from '@/context/LayoutContext'
 
 /**
  * Teacher dashboard — `GET /dashboard/teacher` (TEACHER only, 403 otherwise).
@@ -34,6 +36,15 @@ import useDocumentTitle from '@/hooks/useDocumentTitle'
  */
 export default function TeacherDashboard() {
   useDocumentTitle('Teacher dashboard')
+  usePageCrumbs(
+    useMemo(
+      () => [
+        { label: 'Dashboard', to: '/teacher' },
+        { label: 'Overview' },
+      ],
+      [],
+    ),
+  )
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['dashboard', 'teacher'],
     queryFn: () => dashboardService.getTeacherDashboard(),
