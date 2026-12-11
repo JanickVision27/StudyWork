@@ -39,6 +39,8 @@ export interface SubmissionCardProps {
     } | null
   }
   assignmentTitle?: string
+  /** Extra line under the title (e.g. the classroom name). */
+  meta?: ReactNode
   showStudent?: boolean
   grade?: { marksAwarded: number; comments?: string | null }
   totalMarks?: number | null
@@ -50,6 +52,7 @@ export interface SubmissionCardProps {
 export default function SubmissionCard({
   submission,
   assignmentTitle,
+  meta,
   showStudent = false,
   grade,
   totalMarks,
@@ -82,6 +85,10 @@ export default function SubmissionCard({
             >
               {assignmentTitle}
             </h3>
+          ) : null}
+
+          {meta ? (
+            <p className="mt-0.5 truncate text-sm text-slate-500">{meta}</p>
           ) : null}
 
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">

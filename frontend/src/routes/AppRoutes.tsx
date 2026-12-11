@@ -11,9 +11,13 @@ import MySubmissions from '@/pages/student/MySubmissions'
 import Profile from '@/pages/shared/Profile'
 import StudentAssignments from '@/pages/student/StudentAssignments'
 import StudentDashboard from '@/pages/student/StudentDashboard'
-import StudyPlans from '@/pages/student/StudyPlans'
+import StudyPlanner from '@/pages/student/StudyPlanner'
 import StudyTasks from '@/pages/student/StudyTasks'
-import TeacherAssignments from '@/pages/teacher/TeacherAssignments'
+import AssignmentSubmissions from '@/pages/teacher/AssignmentSubmissions'
+import TeacherClassroomDetails from '@/pages/teacher/ClassroomDetails'
+import CreateAssignment from '@/pages/teacher/CreateAssignment'
+import GradeSubmission from '@/pages/teacher/GradeSubmission'
+import ManageAssignments from '@/pages/teacher/ManageAssignments'
 import TeacherClassrooms from '@/pages/teacher/TeacherClassrooms'
 import TeacherDashboard from '@/pages/teacher/TeacherDashboard'
 import TeacherGrading from '@/pages/teacher/TeacherGrading'
@@ -103,7 +107,7 @@ export default function AppRoutes() {
           path="/student/plans"
           element={
             <RoleBasedRoute role="STUDENT">
-              <StudyPlans />
+              <StudyPlanner />
             </RoleBasedRoute>
           }
         />
@@ -142,10 +146,42 @@ export default function AppRoutes() {
           }
         />
         <Route
+          path="/teacher/classrooms/:id"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <TeacherClassroomDetails />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
           path="/teacher/assignments"
           element={
             <RoleBasedRoute role="TEACHER">
-              <TeacherAssignments />
+              <ManageAssignments />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/teacher/assignments/new"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <CreateAssignment />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/teacher/assignments/:assignmentId/edit"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <CreateAssignment />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/teacher/assignments/:assignmentId/submissions"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <AssignmentSubmissions />
             </RoleBasedRoute>
           }
         />
@@ -162,6 +198,14 @@ export default function AppRoutes() {
           element={
             <RoleBasedRoute role="TEACHER">
               <TeacherGrading />
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path="/teacher/grading/:submissionId"
+          element={
+            <RoleBasedRoute role="TEACHER">
+              <GradeSubmission />
             </RoleBasedRoute>
           }
         />
