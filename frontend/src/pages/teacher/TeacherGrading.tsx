@@ -19,7 +19,7 @@ import { formatDate } from '@/utils/dates'
  * TeacherGrading — `/teacher/grading`.
  *
  * The queue itself comes from `useGradingQueue` (there is no pending-
- * submissions endpoint — see `API_INTEGRATION.md` §7.4). Selecting a row
+ * submissions endpoint — see `docs/api-integration.md` §7.4). Selecting a row
  * opens the full grading view at `/teacher/grading/:submissionId`, which is
  * where marks and feedback are entered; this page is only the list.
  */

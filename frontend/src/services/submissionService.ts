@@ -8,7 +8,7 @@ import type {
 
 /**
  * Submission service — `SubmissionController`
- * (see `API_INTEGRATION.md` §7.4).
+ * (see `docs/api-integration.md` §7.4).
  *
  * Attempts are append-only: the first POST creates attempt #1, `resubmit`
  * appends the next one and is blocked once the submission is GRADED.

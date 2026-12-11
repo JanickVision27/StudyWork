@@ -1,6 +1,6 @@
 /**
  * Submission types — `SubmissionController`
- * (see `frontend/API_INTEGRATION.md` §7.4).
+ * (see `docs/api-integration.md` §7.4).
  */
 
 /** `com.studywork.enums.SubmissionStatus` */

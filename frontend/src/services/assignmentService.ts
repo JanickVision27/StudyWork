@@ -9,7 +9,7 @@ import type { PageResponse } from '@/types/common'
 
 /**
  * Assignment service — `AssignmentController`
- * (see `API_INTEGRATION.md` §7.3).
+ * (see `docs/api-integration.md` §7.3).
  *
  * Visibility: students only ever see PUBLISHED assignments of classrooms
  * they are enrolled in (drafts answer 404 on detail). Create/update/publish/

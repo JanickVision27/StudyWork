@@ -5,6 +5,11 @@
 
 ---
 
+> Historical backend report (2026-12-10). The repository has since gained a
+> `frontend/` application and its documentation was moved under `docs/`. For the
+> current combined project layout and current machine verification, see the root
+> `README.md` and `docs/frontend-final-report.md`.
+
 ## 1. What has been implemented
 
 All 24 steps of the build plan are complete: a production-shaped REST backend
@@ -29,19 +34,11 @@ for an AI-powered student/teacher assignment platform.
 
 ```text
 StudyWork/
-|-- backend/
-|   |-- pom.xml
-|   |-- .env.example
-|   |-- src/main/java/com/studywork/
-|   |-- src/main/resources/db/migration/
-|   |-- src/test/java/com/studywork/
-|   |-- postman/studywork-collection.json
-|   |-- scripts/mock_gemini.py
-|   `-- target/                         # Maven build output
-|-- frontend/                           # empty placeholder for the future frontend
-|-- README.md
-|-- FINAL_REPORT.md
-`-- IMPLEMENTATION_ASSESSMENT.md
+|-- backend/                    # Spring Boot API, source, migrations, tests, Postman
+|-- frontend/                   # React + TypeScript app (see root README for tree)
+|-- docs/                       # API integration and project reports
+|-- .env.example                # single environment reference
+`-- README.md                   # combined project guide
 ```
 
 ## 3. Database schema & migrations
@@ -214,7 +211,7 @@ only sleeps are deliberate (late-submission latch, dashboard overdue latch).
 ## 10. Run commands
 
 ```bash
-# Run from backend/; environment template is backend/.env.example
+# Run from backend/; use the root .env.example as the variable reference
 cd backend
 export DB_URL='jdbc:postgresql://<neon-host>/<db>?sslmode=require'
 export DB_USERNAME=<user>  export DB_PASSWORD=<pass>

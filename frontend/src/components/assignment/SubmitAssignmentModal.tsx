@@ -22,7 +22,7 @@ import type { SubmissionResponse } from '@/types/submission'
  *   null → `POST /submissions/assignment/{assignmentId}`  (attempt #1)
  *   set  → `POST /submissions/{id}/resubmit`              (attempt N+1)
  *
- * Error copy (see `API_INTEGRATION.md` §7.4):
+ * Error copy (see `docs/api-integration.md` §7.4):
  *   422 graded / archived → the backend message, verbatim and specific
  *   409 already submitted  → "You have already submitted this assignment"
  *   400 empty form         → "Provide at least one response"

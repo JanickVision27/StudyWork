@@ -22,7 +22,7 @@ import { toDateTimeLocal } from '@/utils/dates'
  * CreateAssignment — `/teacher/assignments/new` (and `/edit/:assignmentId`).
  *
  * `POST /assignments/classroom/{classroomId}` always creates a **draft**
- * (`API_INTEGRATION.md` §7.3 #13), so "Save and publish" chains that with
+ * (`docs/api-integration.md` §7.3 #13), so "Save and publish" chains that with
  * `POST /assignments/{id}/publish`. Editing uses `PUT /assignments/{id}`.
  *
  * `dueDate` must be a **future** ISO local date-time — the backend rejects

@@ -9,7 +9,7 @@ import { cn } from '@/utils/cn'
  * SubmissionCard — one submission (student's own, or a teacher's grading row).
  *
  * Props (structurally compatible with `SubmissionResponse`,
- * see `API_INTEGRATION.md` §8):
+ * see `docs/api-integration.md` §8):
  *
  * submission : { id, assignmentId, studentId?, studentName?, status,
  *                submittedAt, latestAttempt, attempts }

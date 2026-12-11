@@ -1,6 +1,6 @@
 /**
  * Classroom types — `ClassroomController`
- * (see `frontend/API_INTEGRATION.md` §7.2).
+ * (see `docs/api-integration.md` §7.2).
  */
 
 /** `com.studywork.enums.ClassMemberStatus` */

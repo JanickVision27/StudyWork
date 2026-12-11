@@ -22,7 +22,7 @@ import { formatDate, formatDateTime } from '@/utils/dates'
 /**
  * MySubmissions — every assignment the student has actually submitted.
  *
- * There is no "list all my submissions" endpoint (see `API_INTEGRATION.md`
+ * There is no "list all my submissions" endpoint (see `docs/api-integration.md`
  * §10), so the list is derived: the student's assignments ×
  * `GET /submissions/my/assignment/{id}` in one parallel batch (404 → not
  * submitted), then feedback for the graded ones.

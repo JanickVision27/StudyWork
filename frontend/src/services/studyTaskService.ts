@@ -10,7 +10,7 @@ import type {
 
 /**
  * Study-task service — `StudyTaskController`
- * (see `API_INTEGRATION.md` §7.6).
+ * (see `docs/api-integration.md` §7.6).
  *
  * STUDENT-only; every row belongs to the caller (foreign ids → 404).
  * `sort` accepts only the backend whitelist `dueDate|createdAt|updatedAt|

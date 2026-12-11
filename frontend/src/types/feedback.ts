@@ -1,6 +1,6 @@
 /**
  * Grading & feedback types — `FeedbackController`
- * (see `frontend/API_INTEGRATION.md` §7.5).
+ * (see `docs/api-integration.md` §7.5).
  *
  * AI never assigns grades: there is no AI grading path in the backend.
  */

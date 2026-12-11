@@ -9,14 +9,14 @@ import { cn } from '@/utils/cn'
  * StudyTaskCard — one personal study task.
  *
  * Props (structurally compatible with `StudyTaskResponse`,
- * see `API_INTEGRATION.md` §8):
+ * see `docs/api-integration.md` §8):
  *
  * task : { id, title, description?, priority, status, dueDate?,
  *          estimatedHours, assignmentTitle?, createdAt, updatedAt }
  *
  * onStatusChange : quick status control — the parent decides which
  *                  transitions are legal (the backend validates the matrix,
- *                  see `API_INTEGRATION.md` §7.6) and passes them as
+ *                  see `docs/api-integration.md` §7.6) and passes them as
  *                  `availableStatuses`.
  * availableStatuses: rendered as a <select> when provided.
  * actions : free-form trailing controls (edit / delete).

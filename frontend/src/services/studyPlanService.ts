@@ -7,7 +7,7 @@ import type {
 
 /**
  * Study-plan service — the plan half of `AiController`
- * (see `API_INTEGRATION.md` §7.8).
+ * (see `docs/api-integration.md` §7.8).
  *
  * Workflow: `generate` → DRAFT, then `approve` (DRAFT → APPROVED) or
  * `revise` (new DRAFT; the previous one is archived as history).

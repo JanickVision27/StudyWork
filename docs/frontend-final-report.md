@@ -5,6 +5,17 @@ Branch `arena/1b0bcb37-studywork` · 2026-12-11 · Node v22.22.3 · npm 10.9.8
 
 ---
 
+> **Current workspace verification (2026-12-11):** TypeScript check passed. The
+> test runner, Vite build, and a complete dev-server startup could not be verified
+> on this Windows machine because Windows Application Control blocks the required
+> native `.node` bindings. The attempted WASI fallback also could not resolve the
+> Windows entry paths. Vite printed its ready message once, but dependency scanning
+> failed afterward, so the frontend is **not confirmed running**. No browser-based
+> route, console, or backend workflow checks were completed. The historical results
+> below describe the earlier report environment and should not be read as results
+> from this current machine.
+
+
 ## 1. Implemented features
 
 The complete student/teacher client for the AI-powered assignment platform —
@@ -12,7 +23,7 @@ The complete student/teacher client for the AI-powered assignment platform —
 
 | # | Step | Where it lives |
 |---|---|---|
-| 1 | Backend inspection + `API_INTEGRATION.md` | `frontend/API_INTEGRATION.md` (451 lines, §1–§11) |
+| 1 | Backend inspection + `docs/api-integration.md` | `docs/api-integration.md` (451 lines, §1–§11) |
 | 2 | Vite + React + TS scaffold, Tailwind v4, `@/` alias, providers | `vite.config.ts`, `tsconfig.app.json`, `src/main.tsx`, `src/index.css` |
 | 3 | Design system + `components/common/` (13) + `components/cards/` (5) | `src/components/{common,cards}` |
 | 4 | API service layer + DTO types | `src/services/*` (10), `src/types/*` (10) |
@@ -61,41 +72,23 @@ The complete student/teacher client for the AI-powered assignment platform —
 
 ## 2. Folder structure
 
-```
+```text
 frontend/
-├── .env.example              # committed template — no secrets
-├── API_INTEGRATION.md        # authoritative endpoint/DTO/error reference
-├── README.md                 # install · run · routes · auth · testing · troubleshooting
-├── FINAL_REPORT.md           # this file
-├── vite.config.ts            # Tailwind plugin, @/ alias, dev proxy → :8080
-├── vitest.config.ts          # jsdom, globals, @/ alias, MSW setup
-└── src/
-    ├── main.tsx              # QueryClient → Router → ToastProvider → AuthProvider
-    ├── index.css             # Tailwind v4 @theme tokens
-    ├── components/
-    │   ├── common/     (13)  # Button Input Select Textarea Modal Toast ConfirmDialog
-    │   │                     # Badge Skeleton Loader EmptyState ErrorMessage Card
-    │   ├── cards/      (5)   # AssignmentCard ClassroomCard StatCard SubmissionCard …
-    │   ├── layout/           # DashboardLayout Sidebar Header MobileNavigation navigation.ts
-    │   ├── classroom/        # JoinClassroomModal EditClassroomModal
-    │   ├── assignment/       # SubmitAssignmentModal
-    │   └── ai/               # AiPanel
-    ├── pages/
-    │   ├── auth/       (2)   # Login Register
-    │   ├── student/    (8)   # dashboard classrooms(+detail) assignments(+detail)
-    │   │                     # tasks plans submissions
-    │   ├── teacher/    (9)   # dashboard classrooms(+detail) assignments new/edit
-    │   │                     # submissions grading(+detail) manage
-    │   └── shared/     (3)   # Home NotFound Profile
-    ├── routes/               # AppRoutes ProtectedRoute RoleBasedRoute
-    ├── services/     (10)    # api auth classroom assignment submission
-    │                         # feedback dashboard ai studyTask studyPlan
-    ├── context/              # AuthContext LayoutContext
-    ├── hooks/                # useDocumentTitle usePageCrumbs useGradingQueue …
-    ├── types/        (10)    # DTOs mirroring the backend contracts
-    ├── utils/                # dates errors cn
-    └── test/                 # setup.ts utils.tsx axiosAdapter.ts
-        └── mocks/            # handlers.ts (fixtures + MSW) server.ts
+|-- .env                      # local Vite API URL (gitignored)
+|-- package.json              # dependencies and scripts
+|-- vite.config.ts            # Tailwind plugin, @ alias, dev proxy, port
+|-- vitest.config.ts          # test environment and setup
+|-- tsconfig*.json            # TypeScript settings
+|-- public/                   # static assets
+`-- src/
+    |-- main.tsx, App.tsx      # app entry and route composition
+    |-- components/            # common UI, cards, layouts, feature components
+    |-- pages/                 # auth, student, teacher, and shared pages
+    |-- routes/                # routing and role guards
+    |-- services/              # typed backend API calls
+    |-- context/, hooks/       # auth/layout state and reusable hooks
+    |-- types/, utils/         # DTO types and helpers
+    `-- test/                  # Vitest, Testing Library, MSW
 ```
 
 Counts: **25** component files · **22** pages · **10** services · **10** type
@@ -140,7 +133,7 @@ Every screen behind the shell is wrapped in `ProtectedRoute` → `RoleBasedRoute
 ## 4. API endpoints integrated
 
 Base `http://localhost:8080/api/v1`. **38 distinct calls** across **10 service
-modules**, all matching `API_INTEGRATION.md` §7.1–§7.8 (47 backend operations).
+modules**, all matching `docs/api-integration.md` §7.1–§7.8 (47 backend operations).
 
 | Group | Endpoints used by the client |
 |---|---|
@@ -274,7 +267,7 @@ npm run build     # tsc -b && vite build
    `curl http://localhost:8080/...` returns `000`. Per the standing constraint
    (no mock data, no backend changes) nothing was faked — the flows below were
    verified against the **MSW-mocked contract** instead, and the contracts
-   themselves come from `backend/src` + `API_INTEGRATION.md`.
+   themselves come from `backend/src` + `docs/api-integration.md`.
    *Student: register → login → join class → view assignment → AI explain →
    submit → view grade, and teacher: register → login → create class → create
    assignment → publish → grade, plus unauthorized/wrong-role blocking — the
@@ -305,8 +298,8 @@ cd backend && ./mvnw spring-boot:run        # or: java -jar target/*.jar
 
 # ── Frontend ─────────────────────────────────────────────────────────
 cd frontend
-npm install
-cp .env.example .env                        # VITE_API_BASE_URL=http://localhost:8080/api/v1
+npm ci
+Create frontend/.env with VITE_API_BASE_URL=http://localhost:8080/api/v1
 npm run dev                                 # → http://localhost:5173
 
 # ── Quality gates ────────────────────────────────────────────────────

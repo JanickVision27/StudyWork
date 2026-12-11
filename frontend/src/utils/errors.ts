@@ -1,7 +1,7 @@
 import { getErrorMessage, getStatus, isNetworkError } from '@/services/api'
 
 /**
- * Auth-specific error copy (see `frontend/API_INTEGRATION.md` §4 and §7.1).
+ * Auth-specific error copy (see `docs/api-integration.md` §4 and §7.1).
  *
  * The backend's messages are accurate but technical; the spec asks the UI to
  * show stable, user-facing phrases for the four common auth failures. Anything

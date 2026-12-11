@@ -2,7 +2,7 @@ import type { Role } from './common'
 
 /**
  * Authentication types — `AuthController` / `AuthService`
- * (see `frontend/API_INTEGRATION.md` §7.1).
+ * (see `docs/api-integration.md` §7.1).
  */
 
 /** Safe user DTO (backend `UserResponse`) — never contains a password. */

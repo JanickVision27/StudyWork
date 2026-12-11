@@ -50,7 +50,7 @@ const PENDING_COLOR = '#f59e0b'
  *   - grading progress (donut: graded vs. still-to-grade)
  *
  * The pending-grading queue is assembled by `useGradingQueue` because the
- * backend exposes no pending-submissions list (see `API_INTEGRATION.md` §7.4);
+ * backend exposes no pending-submissions list (see `docs/api-integration.md` §7.4);
  * it only runs when the dashboard reports `pendingGrading > 0`.
  */
 export default function TeacherDashboard() {

@@ -1,7 +1,7 @@
 # Build output
 target/
 
-# Local environment / secrets (see backend/.env.example)
+# Local environment / secrets (see root .env.example)
 .env
 
 # IDE

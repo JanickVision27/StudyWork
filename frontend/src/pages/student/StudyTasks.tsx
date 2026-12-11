@@ -41,7 +41,7 @@ import { cn } from '@/utils/cn'
  * `All / To Do / In Progress / Completed` map onto the server-side `status`
  * filter; **High Priority** has no single backend value (it is HIGH *or*
  * URGENT), so that tab filters client-side. Title search is client-side too —
- * the backend exposes no title filter (see `API_INTEGRATION.md` §7.6).
+ * the backend exposes no title filter (see `docs/api-integration.md` §7.6).
  *
  * Everything is scoped to the signed-in student: foreign tasks answer 404,
  * so only your own rows are ever visible. Completing a task never touches an

@@ -1,5 +1,5 @@
 /**
- * Shared API shapes — see `frontend/API_INTEGRATION.md` §3 and §5.
+ * Shared API shapes — see `docs/api-integration.md` §3 and §5.
  *
  * Every backend response is wrapped in `ApiResponse<T>` (success *and*
  * failure); paginated list endpoints put `PageResponse<T>` inside `data`.

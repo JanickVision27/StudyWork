@@ -19,7 +19,7 @@ import { formatDate } from '@/utils/dates'
  * TeacherSubmissions — `/teacher/submissions`.
  *
  * Browse every submission of one assignment through the teacher-only
- * `GET /submissions/assignment/{assignmentId}` (`API_INTEGRATION.md` §7.4
+ * `GET /submissions/assignment/{assignmentId}` (`docs/api-integration.md` §7.4
  * #26 — a student calling it gets 403).
  *
  * There is no "pending submissions" endpoint: grading state is read from

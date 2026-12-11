@@ -9,7 +9,7 @@ import type {
 
 /**
  * Classroom service — `ClassroomController`
- * (see `API_INTEGRATION.md` §7.2).
+ * (see `docs/api-integration.md` §7.2).
  *
  * Role rules enforced by the backend:
  *  - create → TEACHER only; join → STUDENT only

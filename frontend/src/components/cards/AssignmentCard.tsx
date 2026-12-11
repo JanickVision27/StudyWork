@@ -9,7 +9,7 @@ import { cn } from '@/utils/cn'
  * AssignmentCard — one assignment in a list/grid.
  *
  * Props (structurally compatible with `AssignmentSummaryResponse`,
- * see `API_INTEGRATION.md` §8):
+ * see `docs/api-integration.md` §8):
  *
  * assignment : { id, title, status, dueDate, totalMarks, classroomId, createdAt }
  *              plus the optional extras the detail view adds.

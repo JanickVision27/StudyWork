@@ -8,7 +8,7 @@ import type { StudyTaskResponse } from '@/types/studyTask'
 
 /**
  * AI service — the assignment half of `AiController`
- * (see `API_INTEGRATION.md` §7.8).
+ * (see `docs/api-integration.md` §7.8).
  *
  * All three calls are STUDENT-only, require enrolment in the assignment's
  * classroom and a PUBLISHED assignment, and are proxied through Gemini.

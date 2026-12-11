@@ -6,7 +6,7 @@ import type {
 
 /**
  * Dashboard service — `DashboardController`
- * (see `API_INTEGRATION.md` §7.7).
+ * (see `docs/api-integration.md` §7.7).
  *
  * Role-scoped and computed entirely in PostgreSQL (no AI):
  *  - `/dashboard/student` → STUDENT only (teachers get 403)

@@ -2,7 +2,7 @@ import type { StudyTaskPriority } from './studyTask'
 
 /**
  * AI feature types — `AiController` / `AiService`
- * (see `frontend/API_INTEGRATION.md` §7.8).
+ * (see `docs/api-integration.md` §7.8).
  *
  * All AI endpoints require a STUDENT JWT; the backend validates enrolment,
  * ownership and assignment status before calling Gemini. A missing

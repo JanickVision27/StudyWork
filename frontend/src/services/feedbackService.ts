@@ -8,7 +8,7 @@ import type {
 
 /**
  * Feedback service — `FeedbackController`
- * (see `API_INTEGRATION.md` §7.5).
+ * (see `docs/api-integration.md` §7.5).
  *
  * Grading is TEACHER-only and restricted to the teacher who owns the
  * submission's classroom; AI never assigns grades (no such endpoint exists).

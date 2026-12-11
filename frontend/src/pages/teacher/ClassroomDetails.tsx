@@ -35,7 +35,7 @@ import { formatDate } from '@/utils/dates'
 /**
  * Teacher classroom details — `/teacher/classrooms/:id`.
  *
- * Owner-only views (`API_INTEGRATION.md` §7.2): the classroom itself
+ * Owner-only views (`docs/api-integration.md` §7.2): the classroom itself
  * (GET /classrooms/{id}), its members (GET /classrooms/{id}/members) and
  * its assignments (GET /assignments/classroom/{id}). Editing and
  * deactivating go through PUT /classrooms/{id}; removing a student is

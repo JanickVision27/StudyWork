@@ -30,7 +30,7 @@ import { formatDate } from '@/utils/dates'
  * ManageAssignments — `/teacher/assignments`.
  *
  * `GET /assignments/classroom/{classroomId}` per classroom (owner or
- * enrolled student; drafts are hidden from students — `API_INTEGRATION.md`
+ * enrolled student; drafts are hidden from students — `docs/api-integration.md`
  * §7.3). Filters: classroom + status + title search (client-side — the
  * backend has no title filter). Actions map 1:1 onto real endpoints:
  * publish → `POST /{id}/publish`, archive → `POST /{id}/archive`,

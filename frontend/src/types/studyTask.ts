@@ -1,6 +1,6 @@
 /**
  * Study-task types — `StudyTaskController`
- * (see `frontend/API_INTEGRATION.md` §7.6).
+ * (see `docs/api-integration.md` §7.6).
  *
  * All endpoints are STUDENT-only and scoped to the caller.
  */

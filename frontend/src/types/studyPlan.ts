@@ -1,6 +1,6 @@
 /**
  * AI study-plan types — `AiController` (plan workflow)
- * (see `frontend/API_INTEGRATION.md` §7.8).
+ * (see `docs/api-integration.md` §7.8).
  */
 
 /** `com.studywork.enums.StudyPlanStatus` */

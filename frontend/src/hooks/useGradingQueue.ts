@@ -6,7 +6,7 @@ import type { AssignmentSummaryResponse } from '@/types/assignment'
 
 /**
  * The teacher's grading queue, assembled from endpoints that exist — the
- * backend has **no pending-submissions endpoint** (see `API_INTEGRATION.md`
+ * backend has **no pending-submissions endpoint** (see `docs/api-integration.md`
  * §7.4), so the rows are derived:
  *
  *   GET /classrooms                       → the teacher's classrooms

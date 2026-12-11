@@ -1,6 +1,6 @@
 /**
  * Dashboard types — `DashboardController`
- * (see `frontend/API_INTEGRATION.md` §7.7).
+ * (see `docs/api-integration.md` §7.7).
  *
  * Student data is scoped to the caller's memberships/submissions/tasks;
  * teacher data to the classrooms they own. Wrong role → 403.

@@ -21,7 +21,7 @@ import { cn } from '@/utils/cn'
  * AssignmentSubmissions — `/teacher/assignments/:assignmentId/submissions`.
  *
  * `GET /submissions/assignment/{assignmentId}` is **owner-TEACHER only**
- * (`API_INTEGRATION.md` §7.4 #26 — a student calling it gets 403), joined
+ * (`docs/api-integration.md` §7.4 #26 — a student calling it gets 403), joined
  * with `GET /classrooms/{id}/members` for student emails and
  * `GET /feedback/{submissionId}` per row for the grading state.
  *

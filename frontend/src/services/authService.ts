@@ -8,7 +8,7 @@ import type {
 } from '@/types/auth'
 
 /**
- * Auth service — `AuthController` (see `API_INTEGRATION.md` §7.1).
+ * Auth service — `AuthController` (see `docs/api-integration.md` §7.1).
  *
  * `login` / `register` persist the session (token + absolute expiry + user)
  * so the app can restore itself on reload; `logout` is purely client-side

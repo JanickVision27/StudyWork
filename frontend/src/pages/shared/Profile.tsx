@@ -24,7 +24,7 @@ import { formatDate } from '@/utils/dates'
  * Reads `GET /auth/me` (kept fresh, independent of the cached auth session)
  * and allows the one edit the backend supports: **name** via
  * `PUT /auth/profile`. Email, password and role are read-only here —
- * `UpdateProfileRequest` has no other fields (see `API_INTEGRATION.md` §7.1).
+ * `UpdateProfileRequest` has no other fields (see `docs/api-integration.md` §7.1).
  */
 const schema = z.object({
   name: z

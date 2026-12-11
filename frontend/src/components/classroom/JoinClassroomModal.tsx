@@ -21,7 +21,7 @@ import { getStatus, isNetworkError } from '@/services/api'
  *   invalidated so the list refreshes immediately
  *
  * Error copy is mapped from the backend envelope (see
- * `API_INTEGRATION.md` §7.2):
+ * `docs/api-integration.md` §7.2):
  *   404 → "Invalid join code"
  *   409 → "You are already a member"
  *   422 → "This classroom is no longer active"

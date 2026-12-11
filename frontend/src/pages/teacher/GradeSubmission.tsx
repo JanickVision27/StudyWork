@@ -33,7 +33,7 @@ import { formatDate, formatDateTime } from '@/utils/dates'
 /**
  * GradeSubmission — `/teacher/grading/:submissionId`.
  *
- * Endpoints used (all owner-teacher scoped, `API_INTEGRATION.md` §7.4/§7.5):
+ * Endpoints used (all owner-teacher scoped, `docs/api-integration.md` §7.4/§7.5):
  *   GET  /submissions/{id}           → the submission
  *   GET  /submissions/{id}/attempts  → attempt history
  *   GET  /assignments/{id}           → total marks + due date

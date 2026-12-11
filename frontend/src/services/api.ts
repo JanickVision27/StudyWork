@@ -6,7 +6,7 @@ import type { UserResponse } from '@/types/auth'
 /**
  * Central Axios layer — the ONLY place that talks to the backend.
  *
- * Configuration (see `frontend/API_INTEGRATION.md` §1–§4):
+ * Configuration (see `docs/api-integration.md` §1–§4):
  *  - base URL comes from `VITE_API_BASE_URL` (default `http://localhost:8080/api/v1`)
  *  - request interceptor attaches `Authorization: Bearer <token>`
  *  - response interceptor unwraps failures into `ApiError` (status + message)

@@ -1,6 +1,6 @@
 /**
  * Assignment types — `AssignmentController`
- * (see `frontend/API_INTEGRATION.md` §7.3).
+ * (see `docs/api-integration.md` §7.3).
  */
 
 /** `com.studywork.enums.AssignmentStatus` */

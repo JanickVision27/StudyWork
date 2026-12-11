@@ -1,7 +1,7 @@
 /**
  * Date / time formatting helpers.
  *
- * Backend convention (see `frontend/API_INTEGRATION.md` §8):
+ * Backend convention (see `docs/api-integration.md` §8):
  *  - timestamps are ISO-8601 **local date-times without an offset**
  *    (`2026-12-11T04:00:00`) and the server runs in UTC;
  *  - plan dates are `LocalDate` (`2026-12-11`).

@@ -8,7 +8,7 @@ import { cn } from '@/utils/cn'
  * ClassroomCard — one classroom in the student/teacher grid.
  *
  * Props (structurally compatible with `ClassroomResponse`,
- * see `API_INTEGRATION.md` §8):
+ * see `docs/api-integration.md` §8):
  *
  * classroom : { id, className, description?, joinCode?, isActive,
  *               memberCount, teacherName?, createdAt }

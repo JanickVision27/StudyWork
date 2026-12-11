@@ -43,6 +43,49 @@ entirely in PostgreSQL.
 | AI | Gemini native REST `v1beta:generateContent` via `RestClient` |
 | API docs | springdoc-openapi 2.6 (`/v3/api-docs`, `/swagger-ui/index.html`) |
 | Tests | JUnit 5, Mockito, AssertJ, MockMvc, H2 |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query |
+
+## Frontend
+
+The React client lives in `frontend/`. It includes public login and registration
+pages, role-protected student and teacher dashboards, classroom and assignment
+flows, submissions and grading, study tasks, AI study planning, shared
+components, and typed API services. Its API contract is documented in
+[`docs/api-integration.md`](docs/api-integration.md).
+
+Run the backend and frontend in separate terminals:
+
+```powershell
+# Terminal 1: from the project root
+cd backend
+mvn spring-boot:run
+
+# Terminal 2: from the project root
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open `http://localhost:5173`. The frontend API URL is in `frontend/.env` and
+defaults to `http://localhost:8080/api/v1`; the Vite proxy is also configured
+for `/api` if you switch the URL to `/api/v1`. The backend CORS origin defaults
+to `http://localhost:5173`.
+
+### Frontend routes
+
+| Area | Routes |
+|---|---|
+| Public | `/`, `/login`, `/register` |
+| Student | `/student`, `/student/classrooms`, `/student/classrooms/:id`, `/student/assignments`, `/student/assignments/:id`, `/student/tasks`, `/student/plans`, `/student/submissions`, `/student/profile` |
+| Teacher | `/teacher`, `/teacher/classrooms`, `/teacher/classrooms/:id`, `/teacher/assignments`, `/teacher/assignments/new`, `/teacher/assignments/:assignmentId/edit`, `/teacher/assignments/:assignmentId/submissions`, `/teacher/submissions`, `/teacher/grading`, `/teacher/grading/:submissionId`, `/teacher/profile` |
+
+Frontend quality commands (run from `frontend/`):
+
+```powershell
+npm.cmd run test:run
+npx.cmd tsc --noEmit -p tsconfig.app.json
+npm.cmd run build
+```
 
 ## Architecture overview
 
@@ -104,7 +147,7 @@ still `validate` against the migrated schema and that every
 
 ## Environment setup
 
-Copy `backend/.env.example` to `backend/.env` and fill in real values (never commit secrets):
+Use the root `.env.example` as the single reference. Put database and backend settings in your terminal environment; `frontend/.env` contains the Vite API URL. Never commit real credentials.
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
@@ -114,9 +157,10 @@ Copy `backend/.env.example` to `backend/.env` and fill in real values (never com
 | `JWT_SECRET` | ✅ | — | HMAC-SHA256 secret, **≥ 32 chars** |
 | `JWT_EXPIRATION` | — | `86400000` | Token lifetime in ms (24 h) |
 | `GEMINI_API_KEY` | — | *(empty)* | Google AI Studio key; empty ⇒ AI endpoints answer 503, everything else works |
-| `GEMINI_MODEL` | — | `gemini-1.5-flash` | Any of `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-1.5-flash` |
+| `GEMINI_MODEL` | — | `gemini-3.5-flash-lite` | Verified with the native Gemini API |
 | `TEACHER_INVITATION_CODE` | ✅ | — | Shared code teachers must present at registration |
 | `FRONTEND_URL` | — | `http://localhost:5173` | Allowed CORS origin (React dev server) |
+| `VITE_API_BASE_URL` | — | `http://localhost:8080/api/v1` | Frontend API URL (in `frontend/.env`) |
 
 ### Neon PostgreSQL setup
 
@@ -277,25 +321,43 @@ then the rest in order.
 
 ```text
 StudyWork/
-|-- backend/
+|-- backend/                         # Spring Boot REST API
 |   |-- pom.xml
-|   |-- .env.example
-|   |-- src/main/java/com/studywork/       # application code
-|   |-- src/main/resources/db/migration/   # V1-V12
-|   |-- src/test/java/com/studywork/       # API, security, service, integration tests
-|   |-- postman/studywork-collection.json
-|   `-- scripts/mock_gemini.py
-|-- frontend/                              # empty placeholder for the future frontend
-|-- README.md
-|-- FINAL_REPORT.md
-`-- IMPLEMENTATION_ASSESSMENT.md
+|   |-- src/main/java/com/studywork/ # controllers, services, repositories, DTOs, security
+|   |-- src/main/resources/          # config and Flyway migrations
+|   |-- src/test/java/com/studywork/ # backend unit and integration tests
+|   |-- postman/                     # API collection
+|   `-- scripts/                     # local Gemini mock helper
+|-- frontend/                        # React + TypeScript + Vite client
+|   |-- package.json                 # dependencies and npm scripts
+|   |-- vite.config.ts               # plugins, alias, proxy, port
+|   |-- tsconfig*.json               # TypeScript settings
+|   |-- public/                      # static assets
+|   `-- src/
+|       |-- main.tsx, App.tsx         # app entry and routing root
+|       |-- components/               # common UI, cards, layouts, feature components
+|       |-- pages/                    # auth, student, teacher, shared screens
+|       |-- services/                 # typed calls to backend endpoints
+|       |-- types/                    # API request/response types
+|       |-- context/                  # authentication and layout state
+|       |-- routes/                   # route and role guards
+|       |-- hooks/, utils/            # reusable hooks and helpers
+|       `-- test/                     # Vitest, Testing Library, MSW
+|-- docs/                             # API contract and project reports
+|   |-- api-integration.md
+|   |-- FINAL_REPORT.md
+|   |-- frontend-final-report.md
+|   `-- IMPLEMENTATION_ASSESSMENT.md
+|-- .env.example                      # shared environment-variable reference
+|-- .gitignore
+`-- README.md
 ```
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| `Failed to configure a DataSource` / `DB_URL` error | Export `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (see `backend/.env.example`) |
+| `Failed to configure a DataSource` / `DB_URL` error | Export `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (see root `.env.example`) |
 | `JWT_SECRET` / `SignatureException` errors | Set `JWT_SECRET` to ≥ 32 random chars; rotate tokens after changing it |
 | AI endpoints return `503 … disabled` | Expected without `GEMINI_API_KEY` — core features still work; set the key to enable AI |
 | AI endpoints return `429/502/504` | Gemini rate limit / upstream error / timeout — retry later; check `GEMINI_MODEL` |
