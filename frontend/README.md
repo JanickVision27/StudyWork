@@ -57,12 +57,14 @@ src/
 │   └── classroom/  JoinClassroomModal
 ├── context/        AuthContext (session, role, login/register/logout),
 │                   LayoutContext (drawer state, page breadcrumbs)
-├── hooks/          useDocumentTitle and shared React hooks
+├── hooks/          useDocumentTitle, useGradingQueue, shared React hooks
 ├── pages/
 │   ├── auth/       Login, Register
 │   ├── student/    dashboard, classrooms + detail, assignments + detail,
 │   │               study tasks, AI study planner, my submissions
-│   ├── teacher/    dashboard, classrooms, assignments, submissions, grading
+│   ├── teacher/    dashboard, classrooms + detail, assignment manager,
+│   │               create/edit assignment, assignment submissions,
+│   │               grading queue, grade submission, submissions list
 │   └── shared/     Home (landing), NotFound (404), Profile (both roles)
 ├── routes/         AppRoutes, ProtectedRoute, RoleBasedRoute
 ├── services/       api.ts (Axios + interceptors) and one module per resource

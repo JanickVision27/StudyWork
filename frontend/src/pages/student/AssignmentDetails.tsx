@@ -440,7 +440,7 @@ export default function AssignmentDetails() {
                 leftIcon={<ListChecks className="h-4 w-4" aria-hidden="true" />}
                 onClick={() => setAiMode('breakdown')}
               >
-                Break down assignment
+                Break Down Assignment
               </Button>
 
               {submission ? (

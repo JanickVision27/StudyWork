@@ -260,7 +260,7 @@ export default function TeacherSubmissions() {
                         size="sm"
                         leftIcon={<Trophy className="h-4 w-4" aria-hidden="true" />}
                         onClick={() =>
-                          navigate(`/teacher/grading?submission=${submission.id}`)
+                          navigate(`/teacher/grading/${submission.id}`)
                         }
                       >
                         Grade now
@@ -270,7 +270,7 @@ export default function TeacherSubmissions() {
                         variant="secondary"
                         size="sm"
                         onClick={() =>
-                          navigate(`/teacher/grading?submission=${submission.id}`)
+                          navigate(`/teacher/grading/${submission.id}`)
                         }
                       >
                         Open in grading

@@ -1,41 +1,62 @@
 import { useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
+  ArrowRight,
   BookOpen,
+  CalendarClock,
   FileCheck2,
   FileClock,
   PenLine,
-  Users,
   School,
+  Trophy,
+  Users,
 } from 'lucide-react'
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
 import Badge from '@/components/common/Badge'
+import Button from '@/components/common/Button'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorMessage from '@/components/common/ErrorMessage'
 import Skeleton from '@/components/common/Skeleton'
 import StatCard from '@/components/cards/StatCard'
+import { useAuth } from '@/context/AuthContext'
+import { usePageCrumbs } from '@/context/LayoutContext'
+import { needsGrade, useGradingQueue } from '@/hooks/useGradingQueue'
+import useDocumentTitle from '@/hooks/useDocumentTitle'
 import { dashboardService } from '@/services/dashboardService'
 import { formatDate, formatRelative } from '@/utils/dates'
-import useDocumentTitle from '@/hooks/useDocumentTitle'
-import { usePageCrumbs } from '@/context/LayoutContext'
+
+const GRADED_COLOR = '#16a34a'
+const PENDING_COLOR = '#f59e0b'
 
 /**
  * Teacher dashboard — `GET /dashboard/teacher` (TEACHER only, 403 otherwise).
  *
- * All figures come from the backend and are scoped to the classrooms the
- * caller owns. The chart plots enrolment vs. submission progress per class.
+ * Every figure comes from the backend and is scoped to the classrooms the
+ * caller owns. The two charts are:
+ *   - submissions per classroom (grouped bar: students / submissions / graded)
+ *   - grading progress (donut: graded vs. still-to-grade)
+ *
+ * The pending-grading queue is assembled by `useGradingQueue` because the
+ * backend exposes no pending-submissions list (see `API_INTEGRATION.md` §7.4);
+ * it only runs when the dashboard reports `pendingGrading > 0`.
  */
 export default function TeacherDashboard() {
   useDocumentTitle('Teacher dashboard')
+  const { user } = useAuth()
+  const navigate = useNavigate()
   usePageCrumbs(
     useMemo(
       () => [
@@ -45,16 +66,19 @@ export default function TeacherDashboard() {
       [],
     ),
   )
+
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['dashboard', 'teacher'],
     queryFn: () => dashboardService.getTeacherDashboard(),
   })
 
+  const queue = useGradingQueue({ enabled: (data?.pendingGrading ?? 0) > 0 })
+
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
             <div
               key={index}
               className="rounded-xl border border-slate-200 bg-white p-5 shadow-card"
@@ -93,47 +117,82 @@ export default function TeacherDashboard() {
     graded: classroom.gradedSubmissions,
   }))
 
+  const gradedTotal = data.classroomProgress.reduce(
+    (sum, classroom) => sum + classroom.gradedSubmissions,
+    0,
+  )
+  const pendingTotal = Math.max(data.totalSubmissions - gradedTotal, 0)
+  const pieData = [
+    { name: 'Graded', value: gradedTotal },
+    { name: 'To grade', value: pendingTotal },
+  ].filter((slice) => slice.value > 0)
+
+  const queueRows = (queue.data ?? [])
+    .filter((row) => needsGrade(row.status))
+    .slice(0, 5)
+
+  const hour = new Date().getHours()
+  const greeting =
+    hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+
   return (
     <div className="space-y-6">
+      {/* ---------- Welcome ---------- */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Teacher dashboard
+            {greeting}, {user?.name ?? 'teacher'}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             Classrooms, assignments and grading workload across your classes.
           </p>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           onClick={() => void refetch()}
-          disabled={isFetching}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+          loading={isFetching}
         >
           {isFetching ? 'Refreshing…' : 'Refresh'}
-        </button>
+        </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* ---------- Statistics ---------- */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
-          label="Classrooms"
+          label="Total classrooms"
           value={data.totalClassrooms}
           icon={<School className="h-5 w-5" />}
           tone="indigo"
-          hint={`${data.totalEnrolledStudents} students enrolled`}
+          hint="You own these"
         />
         <StatCard
-          label="Assignments"
-          value={`${data.publishedAssignments}/${data.publishedAssignments + data.draftAssignments}`}
-          icon={<BookOpen className="h-5 w-5" />}
+          label="Total students"
+          value={data.totalEnrolledStudents}
+          icon={<Users className="h-5 w-5" />}
           tone="info"
-          hint={`${data.draftAssignments} still in draft`}
+          hint="Enrolled across your classes"
         />
         <StatCard
-          label="Submissions"
+          label="Published assignments"
+          value={data.publishedAssignments}
+          icon={<BookOpen className="h-5 w-5" />}
+          tone="success"
+          hint="Visible to students"
+        />
+        <StatCard
+          label="Draft assignments"
+          value={data.draftAssignments}
+          icon={<FileClock className="h-5 w-5" />}
+          tone={data.draftAssignments > 0 ? 'warning' : 'success'}
+          hint={
+            data.draftAssignments > 0 ? 'Not visible to students yet' : 'No drafts waiting'
+          }
+        />
+        <StatCard
+          label="Total submissions"
           value={data.totalSubmissions}
           icon={<FileCheck2 className="h-5 w-5" />}
-          tone="success"
+          tone="info"
           hint={`${data.pendingSubmissions} awaiting review`}
         />
         <StatCard
@@ -145,53 +204,205 @@ export default function TeacherDashboard() {
         />
       </div>
 
-      {/* Classroom progress chart */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+      {/* ---------- Pending grading queue ---------- */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base font-semibold text-slate-900">
-            Classroom progress
+            Pending grading queue
           </h2>
-          <p className="text-xs text-slate-500">
-            Enrolment vs. submissions vs. graded work
-          </p>
+          <Link
+            to="/teacher/grading"
+            className="flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline"
+          >
+            Open grading
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
 
-        {progressData.length === 0 ? (
-          <EmptyState
+        {data.pendingGrading === 0 ? (
+          <p className="mt-4 flex items-center gap-2 text-sm text-slate-500">
+            <Trophy className="h-4 w-4 text-success-500" aria-hidden="true" />
+            Nothing is waiting for a grade — you are all caught up.
+          </p>
+        ) : queue.isLoading ? (
+          <div className="mt-4 space-y-2" aria-busy="true">
+            <Skeleton variant="text" lines={3} />
+          </div>
+        ) : queue.error ? (
+          <ErrorMessage
             size="sm"
             className="mt-4"
-            title="No classrooms yet"
-            description="Create a classroom to start seeing progress here."
+            title="Could not load the queue"
+            message={
+              queue.error instanceof Error ? queue.error.message : 'Unknown error'
+            }
+            onRetry={() => void queue.refetch()}
           />
+        ) : queueRows.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">
+            The dashboard reports pending work but the queue came back empty —
+            refresh to try again.
+          </p>
         ) : (
-          <div className="mt-4 h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={progressData} barGap={4}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 12 }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} width={32} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="students" name="Students" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="submissions" name="Submissions" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="graded" name="Graded" fill="#16a34a" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ul className="mt-4 space-y-2">
+            {queueRows.map((row) => (
+              <li key={row.submissionId}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(`/teacher/grading/${row.submissionId}`)
+                  }
+                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 text-left transition hover:border-primary-200 hover:bg-primary-50"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-slate-800">
+                      {row.studentName}
+                    </span>
+                    <span className="block truncate text-xs text-slate-500">
+                      {row.assignmentTitle} · {row.classroomName}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-xs text-slate-400">
+                      {row.submittedAt ? formatRelative(row.submittedAt) : ''}
+                    </span>
+                    <ArrowRight
+                      className="h-4 w-4 text-slate-400"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
+      </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Recent assignments */}
+      {/* ---------- Charts ---------- */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* Submissions per classroom */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card lg:col-span-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              Submissions per classroom
+            </h2>
+            <p className="text-xs text-slate-500">
+              Enrolment vs. submissions vs. graded work
+            </p>
+          </div>
+
+          {progressData.length === 0 ? (
+            <EmptyState
+              size="sm"
+              className="mt-4"
+              title="No classrooms yet"
+              description="Create a classroom to start seeing progress here."
+              action={
+                <Button size="sm" onClick={() => navigate('/teacher/classrooms')}>
+                  Create classroom
+                </Button>
+              }
+            />
+          ) : (
+            <div className="mt-4 h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={progressData} barGap={4}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 12 }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 12 }} width={32} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar
+                    dataKey="students"
+                    name="Students"
+                    fill="#4f46e5"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="submissions"
+                    name="Submissions"
+                    fill="#0ea5e9"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="graded"
+                    name="Graded"
+                    fill={GRADED_COLOR}
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        {/* Grading progress donut */}
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
           <h2 className="text-base font-semibold text-slate-900">
-            Recent assignments
+            Grading progress
           </h2>
+
+          {data.totalSubmissions === 0 ? (
+            <EmptyState
+              size="sm"
+              className="mt-4"
+              title="No submissions yet"
+              description="The donut fills in once students start submitting."
+            />
+          ) : (
+            <>
+              <div className="mt-4 h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius="60%"
+                      outerRadius="90%"
+                      paddingAngle={2}
+                    >
+                      {pieData.map((slice) => (
+                        <Cell
+                          key={slice.name}
+                          fill={
+                            slice.name === 'Graded' ? GRADED_COLOR : PENDING_COLOR
+                          }
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <p className="mt-2 text-center text-sm text-slate-500">
+                {gradedTotal} graded · {pendingTotal} to grade
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ---------- Lists ---------- */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              Recent assignments
+            </h2>
+            <Link
+              to="/teacher/assignments"
+              className="text-sm font-medium text-primary-600 hover:underline"
+            >
+              Manage
+            </Link>
+          </div>
           <div className="mt-4 space-y-3">
             {data.recentAssignments.length === 0 ? (
               <p className="text-sm text-slate-500">
@@ -219,11 +430,18 @@ export default function TeacherDashboard() {
           </div>
         </div>
 
-        {/* Upcoming deadlines */}
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
-          <h2 className="text-base font-semibold text-slate-900">
-            Upcoming deadlines
-          </h2>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              Upcoming deadlines
+            </h2>
+            <Link
+              to="/teacher/assignments"
+              className="text-sm font-medium text-primary-600 hover:underline"
+            >
+              All assignments
+            </Link>
+          </div>
           <div className="mt-4 space-y-3">
             {data.upcomingDeadlines.length === 0 ? (
               <p className="flex items-center gap-2 text-sm text-slate-500">
@@ -236,8 +454,14 @@ export default function TeacherDashboard() {
                   key={`${deadline.assignmentTitle}-${deadline.dueDate}`}
                   className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5"
                 >
-                  <span className="min-w-0 truncate text-sm font-medium text-slate-800">
-                    {deadline.assignmentTitle}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <CalendarClock
+                      className="h-4 w-4 shrink-0 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate text-sm font-medium text-slate-800">
+                      {deadline.assignmentTitle}
+                    </span>
                   </span>
                   <span className="shrink-0 text-xs text-slate-500">
                     {formatRelative(deadline.dueDate)}
@@ -249,11 +473,64 @@ export default function TeacherDashboard() {
         </div>
       </div>
 
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Users className="h-4 w-4" aria-hidden="true" />
-        {data.totalEnrolledStudents} students across {data.totalClassrooms}{' '}
-        classroom{data.totalClassrooms === 1 ? '' : 's'}.
-      </p>
+      {/* ---------- Classroom activity ---------- */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900">
+            Classroom activity
+          </h2>
+          <Link
+            to="/teacher/classrooms"
+            className="text-sm font-medium text-primary-600 hover:underline"
+          >
+            Manage classrooms
+          </Link>
+        </div>
+
+        {data.classroomProgress.length === 0 ? (
+          <EmptyState
+            size="sm"
+            className="mt-4"
+            title="No classrooms yet"
+            description="Create a classroom to start tracking activity."
+          />
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {data.classroomProgress.map((classroom) => {
+              const pct =
+                classroom.totalSubmissions === 0
+                  ? 0
+                  : Math.round(
+                      (classroom.gradedSubmissions / classroom.totalSubmissions) *
+                        100,
+                    )
+              return (
+                <li
+                  key={classroom.classroomId}
+                  className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-slate-800">
+                      {classroom.className}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {classroom.enrolledStudents} students ·{' '}
+                      {classroom.totalSubmissions} submissions ·{' '}
+                      {classroom.gradedSubmissions} graded
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className="h-full rounded-full bg-success-500"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }
