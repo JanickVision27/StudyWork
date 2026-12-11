@@ -353,6 +353,15 @@ export default function TeacherDashboard() {
               className="mt-4"
               title="No submissions yet"
               description="The donut fills in once students start submitting."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void refetch()}
+                >
+                  Refresh
+                </Button>
+              }
             />
           ) : (
             <>
@@ -493,6 +502,11 @@ export default function TeacherDashboard() {
             className="mt-4"
             title="No classrooms yet"
             description="Create a classroom to start tracking activity."
+            action={
+              <Button size="sm" onClick={() => navigate('/teacher/classrooms')}>
+                Create classroom
+              </Button>
+            }
           />
         ) : (
           <ul className="mt-4 space-y-3">

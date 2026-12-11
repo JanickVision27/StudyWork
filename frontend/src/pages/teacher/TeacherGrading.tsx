@@ -127,6 +127,14 @@ export default function TeacherGrading() {
           icon={<Inbox className="h-6 w-6" />}
           title="Nothing to grade yet"
           description="As soon as students submit work for your assignments it appears here."
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => void queueQuery.refetch()}
+            >
+              Refresh
+            </Button>
+          }
         />
       ) : visible.length === 0 ? (
         <EmptyState
@@ -136,6 +144,11 @@ export default function TeacherGrading() {
             filter === 'pending'
               ? 'Every submission you can see has already been graded.'
               : 'Switch the filter above to see other submissions.'
+          }
+          action={
+            <Button variant="secondary" onClick={() => setFilter('all')}>
+              Show all submissions
+            </Button>
           }
         />
       ) : (

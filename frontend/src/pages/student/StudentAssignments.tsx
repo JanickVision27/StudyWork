@@ -224,6 +224,14 @@ export default function StudentAssignments() {
           icon={<BookOpen className="h-6 w-6" />}
           title="No assignments available"
           description="Once your teachers publish work, it will show up here."
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => void assignmentsQuery.refetch()}
+            >
+              Refresh
+            </Button>
+          }
         />
       ) : filtered.length === 0 ? (
         <EmptyState

@@ -229,12 +229,28 @@ export default function TeacherSubmissions() {
               ? `Nobody has submitted "${activeAssignment.title}" so far.`
               : 'Nobody has submitted work for this assignment so far.'
           }
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => void submissionsQuery.refetch()}
+            >
+              Refresh
+            </Button>
+          }
         />
       ) : submissions.length === 0 ? (
         <EmptyState
           icon={<FileCheck2 className="h-6 w-6" />}
           title={filter === 'pending' ? 'Nothing awaiting a grade' : 'Nothing graded yet'}
           description="Switch the filter above to see the other submissions."
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => void submissionsQuery.refetch()}
+            >
+              Refresh
+            </Button>
+          }
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

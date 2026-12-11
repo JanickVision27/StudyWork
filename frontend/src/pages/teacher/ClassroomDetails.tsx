@@ -283,6 +283,15 @@ export default function ClassroomDetails() {
               icon={<Users className="h-6 w-6" />}
               title="Nobody has joined yet"
               description="Share the join code above so students can enrol."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void membersQuery.refetch()}
+                >
+                  Refresh
+                </Button>
+              }
             />
           ) : (
             <ul className="mt-4 space-y-2">

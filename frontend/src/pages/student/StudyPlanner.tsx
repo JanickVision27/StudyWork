@@ -189,6 +189,14 @@ export default function StudyPlanner() {
           icon={<CalendarRange className="h-6 w-6" />}
           title="No study plans yet"
           description="Create a few study tasks first — the AI needs pending work to schedule."
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => void plansQuery.refetch()}
+            >
+              Refresh
+            </Button>
+          }
         />
       ) : current ? (
         <section
