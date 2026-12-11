@@ -147,6 +147,15 @@ export default function ClassroomDetails() {
               icon={<BookOpen className="h-6 w-6" />}
               title="No assignments yet"
               description="Your teacher has not set any work for this classroom."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void assignmentsQuery.refetch()}
+                >
+                  Refresh
+                </Button>
+              }
             />
           </div>
         ) : (

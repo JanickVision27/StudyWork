@@ -119,6 +119,11 @@ export default function AssignmentSubmissions() {
           icon={<FileCheck2 className="h-6 w-6" />}
           title="Assignment not found"
           description="It may have been deleted."
+          action={
+            <Button onClick={() => navigate('/teacher/assignments')}>
+              Back to assignments
+            </Button>
+          }
         />
       </div>
     )
@@ -187,6 +192,14 @@ export default function AssignmentSubmissions() {
           icon={<FileCheck2 className="h-6 w-6" />}
           title="No submissions yet"
           description="Nobody has submitted work for this assignment so far."
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => void submissionsQuery.refetch()}
+            >
+              Refresh
+            </Button>
+          }
         />
       ) : submissionsQuery.isLoading ? (
         <Skeleton variant="rect" height="16rem" />

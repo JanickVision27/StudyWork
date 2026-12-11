@@ -204,6 +204,15 @@ export default function StudentDashboard() {
               icon={<CalendarClock className="h-6 w-6" />}
               title="No upcoming deadlines"
               description="Nothing is due in the near future."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void refetch()}
+                >
+                  Refresh
+                </Button>
+              }
             />
           ) : (
             <ul className="mt-4 space-y-3">
@@ -245,6 +254,15 @@ export default function StudentDashboard() {
               icon={<MessageSquare className="h-6 w-6" />}
               title="No feedback yet"
               description="Grades and teacher comments appear here once your work is marked."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void refetch()}
+                >
+                  Refresh
+                </Button>
+              }
             />
           ) : (
             <ul className="mt-4 space-y-3">
@@ -346,6 +364,15 @@ export default function StudentDashboard() {
               icon={<ListTodo className="h-6 w-6" />}
               title="No study tasks yet"
               description="Create a task and your progress will show up here."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void refetch()}
+                >
+                  Refresh
+                </Button>
+              }
             />
           )}
         </section>
@@ -409,6 +436,15 @@ export default function StudentDashboard() {
               icon={<BookOpen className="h-6 w-6" />}
               title="No assignments yet"
               description="Published assignments from your classrooms appear here."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void refetch()}
+                >
+                  Refresh
+                </Button>
+              }
             />
           )}
         </section>

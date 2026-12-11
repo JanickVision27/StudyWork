@@ -47,7 +47,7 @@ import { cn } from '@/utils/cn'
  * history inline.
  */
 export default function AssignmentDetails() {
-  const { assignmentId = '' } = useParams()
+  const { id: assignmentId = '' } = useParams<{ id: string }>()
   const navigate = useNavigate()
 
   const [aiMode, setAiMode] = useState<'explain' | 'breakdown' | null>(null)

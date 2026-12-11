@@ -15,7 +15,8 @@ import { cn } from '@/utils/cn'
  *     toast.success('Classroom created')
  *     toast.error('Invalid join code')
  *
- * Behaviour: auto-dismiss after `duration` ms (default 5000, errors 8000),
+ * Behaviour: auto-dismiss after `duration` ms (4000 default, 5000 for
+ * errors — always inside the 3-5 s window),
  * stacked top-right, dismissible with ✕, `role="status"`/`alert` for
  * screen readers, rendered through a portal so it escapes any stacking
  * context.
@@ -46,22 +47,22 @@ const toneConfig: Record<
 > = {
   success: {
     icon: <CheckCircle2 className="h-5 w-5 text-success-600" aria-hidden="true" />,
-    classes: 'border-success-100 bg-white',
+    classes: 'border-success-100 bg-success-50',
     label: 'Success',
   },
   error: {
     icon: <XCircle className="h-5 w-5 text-danger-600" aria-hidden="true" />,
-    classes: 'border-danger-100 bg-white',
+    classes: 'border-danger-100 bg-danger-50',
     label: 'Error',
   },
   warning: {
     icon: <AlertCircle className="h-5 w-5 text-warning-600" aria-hidden="true" />,
-    classes: 'border-warning-100 bg-white',
+    classes: 'border-warning-100 bg-warning-50',
     label: 'Warning',
   },
   info: {
     icon: <Info className="h-5 w-5 text-primary-600" aria-hidden="true" />,
-    classes: 'border-primary-100 bg-white',
+    classes: 'border-primary-100 bg-primary-50',
     label: 'Info',
   },
 }
@@ -87,7 +88,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       counter += 1
       const id = `toast-${counter}`
       setToasts((current) => [...current.slice(-4), { id, tone, message, action }])
-      const duration = tone === 'error' ? 8000 : 5000
+      // Brief: auto-dismiss after 3-5 seconds — errors get the full 5 s.
+      const duration = tone === 'error' ? 5000 : 4000
       timers.current.set(
         id,
         window.setTimeout(() => dismiss(id), duration),

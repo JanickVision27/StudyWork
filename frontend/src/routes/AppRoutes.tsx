@@ -1,29 +1,52 @@
-import { Route, Routes } from 'react-router-dom'
-import DashboardLayout from '@/components/layout/DashboardLayout'
-import Home from '@/pages/shared/Home'
-import Login from '@/pages/auth/Login'
-import NotFound from '@/pages/shared/NotFound'
-import Register from '@/pages/auth/Register'
-import AssignmentDetails from '@/pages/student/AssignmentDetails'
-import ClassroomDetails from '@/pages/student/ClassroomDetails'
-import MyClassrooms from '@/pages/student/MyClassrooms'
-import MySubmissions from '@/pages/student/MySubmissions'
-import Profile from '@/pages/shared/Profile'
-import StudentAssignments from '@/pages/student/StudentAssignments'
-import StudentDashboard from '@/pages/student/StudentDashboard'
-import StudyPlanner from '@/pages/student/StudyPlanner'
-import StudyTasks from '@/pages/student/StudyTasks'
-import AssignmentSubmissions from '@/pages/teacher/AssignmentSubmissions'
-import TeacherClassroomDetails from '@/pages/teacher/ClassroomDetails'
-import CreateAssignment from '@/pages/teacher/CreateAssignment'
-import GradeSubmission from '@/pages/teacher/GradeSubmission'
-import ManageAssignments from '@/pages/teacher/ManageAssignments'
-import TeacherClassrooms from '@/pages/teacher/TeacherClassrooms'
-import TeacherDashboard from '@/pages/teacher/TeacherDashboard'
-import TeacherGrading from '@/pages/teacher/TeacherGrading'
-import TeacherSubmissions from '@/pages/teacher/TeacherSubmissions'
-import ProtectedRoute from './ProtectedRoute'
-import RoleBasedRoute from './RoleBasedRoute'
+import { lazy, Suspense } from "react";
+import { Route, Routes } from "react-router-dom";
+import Loader from "@/components/common/Loader";
+import DashboardLayout from "@/components/layout/DashboardLayout";
+import NotFound from "@/pages/shared/NotFound";
+import ProtectedRoute from "./ProtectedRoute";
+import RoleBasedRoute from "./RoleBasedRoute";
+
+/**
+ * Every screen behind the shell is code-split: `vite build` reported a single
+ * ~1.16 MB chunk (recharts + forms + the whole page tree) over the 500 kB
+ * budget. `DashboardLayout`, the guards and `NotFound` stay eager so the
+ * authenticated chrome and the catch-all render without a round trip.
+ */
+const Home = lazy(() => import("@/pages/shared/Home"));
+const Login = lazy(() => import("@/pages/auth/Login"));
+const Register = lazy(() => import("@/pages/auth/Register"));
+const Profile = lazy(() => import("@/pages/shared/Profile"));
+const AssignmentDetails = lazy(
+  () => import("@/pages/student/AssignmentDetails"),
+);
+const ClassroomDetails = lazy(() => import("@/pages/student/ClassroomDetails"));
+const MyClassrooms = lazy(() => import("@/pages/student/MyClassrooms"));
+const MySubmissions = lazy(() => import("@/pages/student/MySubmissions"));
+const StudentAssignments = lazy(
+  () => import("@/pages/student/StudentAssignments"),
+);
+const StudentDashboard = lazy(() => import("@/pages/student/StudentDashboard"));
+const StudyPlanner = lazy(() => import("@/pages/student/StudyPlanner"));
+const StudyTasks = lazy(() => import("@/pages/student/StudyTasks"));
+const AssignmentSubmissions = lazy(
+  () => import("@/pages/teacher/AssignmentSubmissions"),
+);
+const TeacherClassroomDetails = lazy(
+  () => import("@/pages/teacher/ClassroomDetails"),
+);
+const CreateAssignment = lazy(() => import("@/pages/teacher/CreateAssignment"));
+const GradeSubmission = lazy(() => import("@/pages/teacher/GradeSubmission"));
+const ManageAssignments = lazy(
+  () => import("@/pages/teacher/ManageAssignments"),
+);
+const TeacherClassrooms = lazy(
+  () => import("@/pages/teacher/TeacherClassrooms"),
+);
+const TeacherDashboard = lazy(() => import("@/pages/teacher/TeacherDashboard"));
+const TeacherGrading = lazy(() => import("@/pages/teacher/TeacherGrading"));
+const TeacherSubmissions = lazy(
+  () => import("@/pages/teacher/TeacherSubmissions"),
+);
 
 /**
  * Route table.
@@ -40,187 +63,189 @@ import RoleBasedRoute from './RoleBasedRoute'
  */
 export default function AppRoutes() {
   return (
-    <Routes>
-      {/* Public */}
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+    <Suspense fallback={<Loader full label="Loading" />}>
+      <Routes>
+        {/* Public */}
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
-      {/* Authenticated shell — one layout wraps both role groups. */}
-      <Route
-        element={
-          <ProtectedRoute>
-            <DashboardLayout />
-          </ProtectedRoute>
-        }
-      >
-        {/* Student */}
+        {/* Authenticated shell — one layout wraps both role groups. */}
         <Route
-          path="/student"
           element={
-            <RoleBasedRoute role="STUDENT">
-              <StudentDashboard />
-            </RoleBasedRoute>
+            <ProtectedRoute>
+              <DashboardLayout />
+            </ProtectedRoute>
           }
-        />
-        <Route
-          path="/student/classrooms"
-          element={
-            <RoleBasedRoute role="STUDENT">
-              <MyClassrooms />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/student/classrooms/:id"
-          element={
-            <RoleBasedRoute role="STUDENT">
-              <ClassroomDetails />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/student/assignments"
-          element={
-            <RoleBasedRoute role="STUDENT">
-              <StudentAssignments />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/student/assignments/:id"
-          element={
-            <RoleBasedRoute role="STUDENT">
-              <AssignmentDetails />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/student/tasks"
-          element={
-            <RoleBasedRoute role="STUDENT">
-              <StudyTasks />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/student/plans"
-          element={
-            <RoleBasedRoute role="STUDENT">
-              <StudyPlanner />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/student/submissions"
-          element={
-            <RoleBasedRoute role="STUDENT">
-              <MySubmissions />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/student/profile"
-          element={
-            <RoleBasedRoute role="STUDENT">
-              <Profile />
-            </RoleBasedRoute>
-          }
-        />
+        >
+          {/* Student */}
+          <Route
+            path="/student"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <StudentDashboard />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/classrooms"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <MyClassrooms />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/classrooms/:id"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <ClassroomDetails />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/assignments"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <StudentAssignments />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/assignments/:id"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <AssignmentDetails />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/tasks"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <StudyTasks />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/plans"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <StudyPlanner />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/submissions"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <MySubmissions />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/profile"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <Profile />
+              </RoleBasedRoute>
+            }
+          />
 
-        {/* Teacher */}
-        <Route
-          path="/teacher"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <TeacherDashboard />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/classrooms"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <TeacherClassrooms />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/classrooms/:id"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <TeacherClassroomDetails />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/assignments"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <ManageAssignments />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/assignments/new"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <CreateAssignment />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/assignments/:assignmentId/edit"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <CreateAssignment />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/assignments/:assignmentId/submissions"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <AssignmentSubmissions />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/submissions"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <TeacherSubmissions />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/grading"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <TeacherGrading />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/grading/:submissionId"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <GradeSubmission />
-            </RoleBasedRoute>
-          }
-        />
-        <Route
-          path="/teacher/profile"
-          element={
-            <RoleBasedRoute role="TEACHER">
-              <Profile />
-            </RoleBasedRoute>
-          }
-        />
-      </Route>
+          {/* Teacher */}
+          <Route
+            path="/teacher"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <TeacherDashboard />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/classrooms"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <TeacherClassrooms />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/classrooms/:id"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <TeacherClassroomDetails />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/assignments"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <ManageAssignments />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/assignments/new"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <CreateAssignment />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/assignments/:assignmentId/edit"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <CreateAssignment />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/assignments/:assignmentId/submissions"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <AssignmentSubmissions />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/submissions"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <TeacherSubmissions />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/grading"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <TeacherGrading />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/grading/:submissionId"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <GradeSubmission />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/teacher/profile"
+            element={
+              <RoleBasedRoute role="TEACHER">
+                <Profile />
+              </RoleBasedRoute>
+            }
+          />
+        </Route>
 
-      {/* Catch-all */}
-      <Route path="*" element={<NotFound />} />
-    </Routes>
-  )
+        {/* Catch-all */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
+  );
 }
