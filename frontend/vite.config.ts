@@ -1,6 +1,5 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
@@ -9,7 +8,15 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [tailwindcss()],
+
+  // Windows Application Control blocks native Rollup/Rolldown modules here.
+  // WASM Rollup is used here. Skip dependency pre-bundling because its scanner
+  // requires filesystem access outside the project workspace in this setup.
+  optimizeDeps: {
+    noDiscovery: true,
+    include: [],
+  },
 
   // Path alias: `@/*` -> `src/*` (kept in sync with tsconfig.app.json `paths`).
   resolve: {
