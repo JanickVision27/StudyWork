@@ -1,0 +1,103 @@
+/* StudyWork design system — Tailwind CSS v4
+ *
+ * Tailwind v4 replaces `tailwind.config.ts` with CSS-first configuration:
+ * `@import "tailwindcss"` pulls in the engine, and `@theme` declares the
+ * design tokens (they generate the matching utility classes, e.g.
+ * `--color-primary-600` → `bg-primary-600`, `text-primary-600`, …).
+ *
+ * Design tokens (per spec):
+ *   primary ......... Indigo, base `indigo-600` (#4f46e5)
+ *   background ...... slate-50 (#f8fafc)
+ *   cards ........... white, rounded-xl, subtle shadow-sm, hairline border
+ *   success ......... Green, warning .... Amber, error .... Red
+ *   secondary text .. slate-500
+ *   font ............ Inter (if installed) → system font stack
+ */
+
+@import 'tailwindcss';
+
+@theme {
+  /* ---- Typography ------------------------------------------------------ */
+  --font-sans:
+    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+
+  /* ---- Primary (Indigo) ------------------------------------------------ */
+  --color-primary-50: #eef2ff;
+  --color-primary-100: #e0e7ff;
+  --color-primary-200: #c7d2fe;
+  --color-primary-300: #a5b4fc;
+  --color-primary-400: #818cf8;
+  --color-primary-500: #6366f1;
+  --color-primary-600: #4f46e5; /* base */
+  --color-primary-700: #4338ca;
+  --color-primary-800: #3730a3;
+  --color-primary-900: #312e81;
+  --color-primary-950: #1e1b4b;
+
+  /* ---- Semantic status colours ---------------------------------------- */
+  --color-success-50: #f0fdf4;
+  --color-success-100: #dcfce7;
+  --color-success-500: #22c55e;
+  --color-success-600: #16a34a;
+  --color-success-700: #15803d;
+
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+
+  /* ---- Surfaces -------------------------------------------------------- */
+  --color-surface: #f8fafc; /* slate-50 — page background */
+  --color-surface-raised: #ffffff; /* card background */
+
+  /* ---- Radii / shadows (cards = rounded-xl + shadow-sm) ---------------- */
+  --radius-xl: 0.75rem;
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+
+  /* ---- Motion ---------------------------------------------------------- */
+  --animate-swipe-in: swipe-in 0.2s ease-out;
+
+  @keyframes swipe-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* ---- Base layer ------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-surface);
+    color: var(--color-slate-800);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Consistent focus ring across all interactive elements. */
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
+  }
+}
