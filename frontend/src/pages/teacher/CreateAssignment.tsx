@@ -39,6 +39,7 @@ const assignmentSchema = z
       .min(1, 'Maximum marks are required')
       .refine((value) => Number(value) > 0, 'Maximum marks must be greater than 0'),
     dueDate: z.string().min(1, 'Due date and time are required'),
+    submissionType: z.enum(['TEXT', 'FILE_UPLOAD', 'BOTH']),
   })
   .superRefine((values, ctx) => {
     if (values.dueDate && new Date(values.dueDate).getTime() <= Date.now()) {
@@ -89,6 +90,7 @@ export default function CreateAssignment() {
       instructions: '',
       totalMarks: '100',
       dueDate: '',
+      submissionType: 'TEXT',
     },
   })
 
@@ -104,6 +106,7 @@ export default function CreateAssignment() {
       instructions: assignment.instructions ?? '',
       totalMarks: String(assignment.totalMarks),
       dueDate: toDateTimeLocal(assignment.dueDate),
+      submissionType: assignment.submissionType ?? 'TEXT',
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, seedKey, assignmentQuery.data])
@@ -129,6 +132,7 @@ export default function CreateAssignment() {
         instructions: values.instructions?.trim() || undefined,
         totalMarks: Number(values.totalMarks),
         dueDate: `${values.dueDate}:00`,
+        submissionType: values.submissionType,
       }
 
       if (isEdit) {
@@ -292,6 +296,14 @@ export default function CreateAssignment() {
             {...register('dueDate')}
           />
         </div>
+
+        <label className="block text-sm font-medium text-slate-700">Submission format
+          <select className="mt-1.5 h-11 w-full rounded-lg border border-slate-300 bg-white px-3" {...register('submissionType')}>
+            <option value="TEXT">Code / Written Text</option>
+            <option value="FILE_UPLOAD">ZIP Project Archive</option>
+            <option value="BOTH">Text and File Upload</option>
+          </select>
+        </label>
 
         <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-4">
           {isEdit ? (

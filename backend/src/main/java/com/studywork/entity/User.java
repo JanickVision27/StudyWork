@@ -16,6 +16,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -68,6 +69,22 @@ public class User {
 
     @Column(name = "reminder_preference_days", nullable = false)
     private int reminderPreferenceDays = 1;
+
+    @Column(name="phone_number", length=40) private String phoneNumber;
+    @Column(name="bio", columnDefinition="text") private String bio;
+    @Column(name="date_of_birth") private LocalDate dateOfBirth;
+    @Column(name="college_name") private String collegeName;
+    @Column(name="department") private String department;
+    @Column(name="roll_number") private String rollNumber;
+    @Column(name="academic_year") private String academicYear;
+    @Column(name="semester") private String semester;
+    @Column(name="skills", columnDefinition="text") private String skills;
+    @Column(name="employee_id") private String employeeId;
+    @Column(name="designation") private String designation;
+    @Column(name="qualification") private String qualification;
+    @Column(name="specialization") private String specialization;
+    @Column(name="years_of_experience") private Integer yearsOfExperience;
+    @Column(name="subjects_taught", columnDefinition="text") private String subjectsTaught;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -187,6 +204,21 @@ public class User {
     public void setProfileImageUrl(String profileImageUrl) { this.profileImageUrl = profileImageUrl; }
     public int getReminderPreferenceDays() { return reminderPreferenceDays; }
     public void setReminderPreferenceDays(int reminderPreferenceDays) { this.reminderPreferenceDays = reminderPreferenceDays; }
+    public String getPhoneNumber(){return phoneNumber;} public void setPhoneNumber(String v){phoneNumber=v;}
+    public String getBio(){return bio;} public void setBio(String v){bio=v;}
+    public LocalDate getDateOfBirth(){return dateOfBirth;} public void setDateOfBirth(LocalDate v){dateOfBirth=v;}
+    public String getCollegeName(){return collegeName;} public void setCollegeName(String v){collegeName=v;}
+    public String getDepartment(){return department;} public void setDepartment(String v){department=v;}
+    public String getRollNumber(){return rollNumber;} public void setRollNumber(String v){rollNumber=v;}
+    public String getAcademicYear(){return academicYear;} public void setAcademicYear(String v){academicYear=v;}
+    public String getSemester(){return semester;} public void setSemester(String v){semester=v;}
+    public String getSkills(){return skills;} public void setSkills(String v){skills=v;}
+    public String getEmployeeId(){return employeeId;} public void setEmployeeId(String v){employeeId=v;}
+    public String getDesignation(){return designation;} public void setDesignation(String v){designation=v;}
+    public String getQualification(){return qualification;} public void setQualification(String v){qualification=v;}
+    public String getSpecialization(){return specialization;} public void setSpecialization(String v){specialization=v;}
+    public Integer getYearsOfExperience(){return yearsOfExperience;} public void setYearsOfExperience(Integer v){yearsOfExperience=v;}
+    public String getSubjectsTaught(){return subjectsTaught;} public void setSubjectsTaught(String v){subjectsTaught=v;}
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

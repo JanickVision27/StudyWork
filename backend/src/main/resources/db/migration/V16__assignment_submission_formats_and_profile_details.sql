@@ -1,0 +1,22 @@
+ALTER TABLE assignments ADD COLUMN submission_type VARCHAR(20) NOT NULL DEFAULT 'TEXT';
+ALTER TABLE submissions ADD COLUMN file_url VARCHAR(500);
+ALTER TABLE submissions ADD COLUMN file_name VARCHAR(255);
+ALTER TABLE submissions ADD COLUMN file_size BIGINT;
+ALTER TABLE submission_attempts ADD COLUMN file_name VARCHAR(255);
+ALTER TABLE submission_attempts ADD COLUMN file_size BIGINT;
+
+ALTER TABLE users ADD COLUMN phone_number VARCHAR(40);
+ALTER TABLE users ADD COLUMN bio TEXT;
+ALTER TABLE users ADD COLUMN date_of_birth DATE;
+ALTER TABLE users ADD COLUMN college_name VARCHAR(255);
+ALTER TABLE users ADD COLUMN department VARCHAR(255);
+ALTER TABLE users ADD COLUMN roll_number VARCHAR(100);
+ALTER TABLE users ADD COLUMN academic_year VARCHAR(50);
+ALTER TABLE users ADD COLUMN semester VARCHAR(50);
+ALTER TABLE users ADD COLUMN skills TEXT;
+ALTER TABLE users ADD COLUMN employee_id VARCHAR(100);
+ALTER TABLE users ADD COLUMN designation VARCHAR(255);
+ALTER TABLE users ADD COLUMN qualification VARCHAR(255);
+ALTER TABLE users ADD COLUMN specialization VARCHAR(255);
+ALTER TABLE users ADD COLUMN years_of_experience INTEGER;
+ALTER TABLE users ADD COLUMN subjects_taught TEXT;

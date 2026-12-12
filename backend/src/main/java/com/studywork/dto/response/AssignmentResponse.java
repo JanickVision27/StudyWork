@@ -2,6 +2,7 @@ package com.studywork.dto.response;
 
 import com.studywork.entity.Assignment;
 import com.studywork.entity.AssignmentAttachment;
+import com.studywork.enums.SubmissionType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -20,6 +21,7 @@ public class AssignmentResponse {
     private BigDecimal totalMarks;
     private LocalDateTime dueDate;
     private String status;
+    private SubmissionType submissionType;
     private List<AttachmentResponse> attachments;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -46,6 +48,7 @@ public class AssignmentResponse {
         dto.totalMarks = assignment.getTotalMarks();
         dto.dueDate = assignment.getDueDate();
         dto.status = assignment.getStatus() != null ? assignment.getStatus().name() : null;
+        dto.submissionType = assignment.getSubmissionType();
         dto.attachments = attachmentEntities == null ? null
                 : attachmentEntities.stream().map(AttachmentResponse::from).toList();
         dto.createdAt = assignment.getCreatedAt();
@@ -124,6 +127,8 @@ public class AssignmentResponse {
     public void setStatus(String status) {
         this.status = status;
     }
+    public SubmissionType getSubmissionType() { return submissionType; }
+    public void setSubmissionType(SubmissionType submissionType) { this.submissionType = submissionType; }
 
     public List<AttachmentResponse> getAttachments() {
         return attachments;

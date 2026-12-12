@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import com.studywork.enums.SubmissionType;
 
 /**
  * POST /api/v1/assignments payload (TEACHER owning the classroom).
@@ -27,6 +28,7 @@ public class CreateAssignmentRequest {
 
     @NotNull(message = "Due date is required")
     private LocalDateTime dueDate;
+    private SubmissionType submissionType = SubmissionType.TEXT;
 
     public CreateAssignmentRequest() {
     }
@@ -70,4 +72,6 @@ public class CreateAssignmentRequest {
     public void setDueDate(LocalDateTime dueDate) {
         this.dueDate = dueDate;
     }
+    public SubmissionType getSubmissionType() { return submissionType; }
+    public void setSubmissionType(SubmissionType submissionType) { this.submissionType = submissionType; }
 }

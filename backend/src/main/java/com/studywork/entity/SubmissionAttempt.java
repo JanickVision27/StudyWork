@@ -40,6 +40,10 @@ public class SubmissionAttempt {
     @Column(name = "file_url")
     private String fileUrl;
 
+    @Column(name = "file_name", length = 255)
+    private String fileName;
+    @Column(name = "file_size") private Long fileSize;
+
     @Column(name = "external_link")
     private String externalLink;
 
@@ -111,6 +115,10 @@ public class SubmissionAttempt {
     public void setFileUrl(String fileUrl) {
         this.fileUrl = fileUrl;
     }
+    public String getFileName() { return fileName; }
+    public void setFileName(String fileName) { this.fileName = fileName; }
+    public Long getFileSize() { return fileSize; }
+    public void setFileSize(Long fileSize) { this.fileSize = fileSize; }
 
     public String getExternalLink() {
         return externalLink;

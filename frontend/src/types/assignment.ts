@@ -5,6 +5,7 @@
 
 /** `com.studywork.enums.AssignmentStatus` */
 export type AssignmentStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+export type SubmissionType = 'TEXT' | 'FILE_UPLOAD' | 'BOTH'
 
 /** GET /assignments/{id} (backend `AssignmentResponse`). */
 export interface AttachmentResponse {
@@ -26,6 +27,7 @@ export interface AssignmentResponse {
   totalMarks: number
   dueDate: string
   status: AssignmentStatus | string
+  submissionType: SubmissionType
   /** Read-only: the backend exposes no attachment write endpoint. */
   attachments: AttachmentResponse[] | null
   createdAt?: string
@@ -39,6 +41,7 @@ export interface AssignmentSummaryResponse {
   title: string
   totalMarks: number
   dueDate: string
+  submissionType?: SubmissionType
   status: AssignmentStatus | string
   createdAt?: string
 }
@@ -61,4 +64,5 @@ export interface UpdateAssignmentRequest {
   instructions?: string
   totalMarks?: number
   dueDate?: string
+  submissionType?: SubmissionType
 }

@@ -4,6 +4,7 @@ import com.studywork.entity.User;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.time.LocalDate;
 
 /**
  * Safe user representation returned by auth endpoints — never exposes the
@@ -18,6 +19,10 @@ public class UserResponse {
     private String profileImageUrl;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private String phoneNumber, bio, collegeName, department, rollNumber, academicYear, semester, skills;
+    private String employeeId, designation, qualification, specialization, subjectsTaught;
+    private LocalDate dateOfBirth;
+    private Integer yearsOfExperience;
 
     public UserResponse() {
     }
@@ -32,6 +37,11 @@ public class UserResponse {
         dto.profileImageUrl = user.getProfileImageUrl();
         dto.createdAt = user.getCreatedAt();
         dto.updatedAt = user.getUpdatedAt();
+        dto.phoneNumber=user.getPhoneNumber(); dto.bio=user.getBio(); dto.dateOfBirth=user.getDateOfBirth();
+        dto.collegeName=user.getCollegeName(); dto.department=user.getDepartment(); dto.rollNumber=user.getRollNumber();
+        dto.academicYear=user.getAcademicYear(); dto.semester=user.getSemester(); dto.skills=user.getSkills();
+        dto.employeeId=user.getEmployeeId(); dto.designation=user.getDesignation(); dto.qualification=user.getQualification();
+        dto.specialization=user.getSpecialization(); dto.yearsOfExperience=user.getYearsOfExperience(); dto.subjectsTaught=user.getSubjectsTaught();
         return dto;
     }
 
@@ -85,4 +95,19 @@ public class UserResponse {
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
+    public String getPhoneNumber(){return phoneNumber;} public void setPhoneNumber(String v){phoneNumber=v;}
+    public String getBio(){return bio;} public void setBio(String v){bio=v;}
+    public LocalDate getDateOfBirth(){return dateOfBirth;} public void setDateOfBirth(LocalDate v){dateOfBirth=v;}
+    public String getCollegeName(){return collegeName;} public void setCollegeName(String v){collegeName=v;}
+    public String getDepartment(){return department;} public void setDepartment(String v){department=v;}
+    public String getRollNumber(){return rollNumber;} public void setRollNumber(String v){rollNumber=v;}
+    public String getAcademicYear(){return academicYear;} public void setAcademicYear(String v){academicYear=v;}
+    public String getSemester(){return semester;} public void setSemester(String v){semester=v;}
+    public String getSkills(){return skills;} public void setSkills(String v){skills=v;}
+    public String getEmployeeId(){return employeeId;} public void setEmployeeId(String v){employeeId=v;}
+    public String getDesignation(){return designation;} public void setDesignation(String v){designation=v;}
+    public String getQualification(){return qualification;} public void setQualification(String v){qualification=v;}
+    public String getSpecialization(){return specialization;} public void setSpecialization(String v){specialization=v;}
+    public Integer getYearsOfExperience(){return yearsOfExperience;} public void setYearsOfExperience(Integer v){yearsOfExperience=v;}
+    public String getSubjectsTaught(){return subjectsTaught;} public void setSubjectsTaught(String v){subjectsTaught=v;}
 }

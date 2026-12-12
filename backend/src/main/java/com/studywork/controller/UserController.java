@@ -6,6 +6,8 @@ import com.studywork.dto.response.AvatarResponse;
 import com.studywork.dto.response.ReminderPreferenceResponse;
 import com.studywork.dto.response.UserResponse;
 import com.studywork.service.UserSettingsService;
+import com.studywork.service.AuthService;
+import com.studywork.dto.request.UpdateProfileRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +20,14 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/v1/users")
 public class UserController {
     private final UserSettingsService settings;
-    public UserController(UserSettingsService settings) { this.settings = settings; }
+    private final AuthService authService;
+    public UserController(UserSettingsService settings, AuthService authService) { this.settings = settings; this.authService = authService; }
+
+    @PutMapping("/profile")
+    public ResponseEntity<ApiResponse<UserResponse>> updateProfile(@AuthenticationPrincipal UserDetails user,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Profile updated", authService.updateProfile(user.getUsername(), request)));
+    }
 
     @PostMapping(value = "/profile/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<AvatarResponse>> uploadAvatar(@AuthenticationPrincipal UserDetails user,

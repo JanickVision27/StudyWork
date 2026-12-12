@@ -32,6 +32,7 @@ export interface SubmitAssignmentModalProps {
   open: boolean
   onClose: () => void
   assignmentId: string
+  submissionType?: 'TEXT' | 'FILE_UPLOAD' | 'BOTH'
   /** Existing submission → the modal switches to resubmit mode. */
   submission?: SubmissionResponse | null
   /** Called after a successful submit so the page can refetch. */
@@ -50,6 +51,7 @@ export default function SubmitAssignmentModal({
   open,
   onClose,
   assignmentId,
+  submissionType = 'BOTH',
   submission = null,
   onSaved,
 }: SubmitAssignmentModalProps) {
@@ -57,6 +59,7 @@ export default function SubmitAssignmentModal({
   const queryClient = useQueryClient()
   const [form, setForm] = useState<FormState>(EMPTY)
   const [error, setError] = useState<string | null>(null)
+  const [file, setFile] = useState<File | null>(null)
 
   const isResubmit = submission !== null
 
@@ -64,6 +67,7 @@ export default function SubmitAssignmentModal({
   useEffect(() => {
     if (!open) return
     setError(null)
+    setFile(null)
     const attempt = submission?.latestAttempt
     setForm(
       attempt
@@ -84,8 +88,8 @@ export default function SubmitAssignmentModal({
         externalLink: payload.externalLink.trim() || undefined,
       }
       return isResubmit
-        ? submissionService.resubmit(submission.id, body)
-        : submissionService.submit(assignmentId, body)
+        ? submissionService.resubmit(submission.id, { ...body, file })
+        : submissionService.submit(assignmentId, { ...body, file })
     },
     onSuccess: async () => {
       toast.success(
@@ -100,15 +104,13 @@ export default function SubmitAssignmentModal({
     onError: (mutationError) => setError(mapSubmitError(mutationError)),
   })
 
-  const hasContent =
-    form.textResponse.trim().length > 0 ||
-    form.fileUrl.trim().length > 0 ||
-    form.externalLink.trim().length > 0
+  const hasText = form.textResponse.trim().length > 0
+  const hasContent = submissionType === 'TEXT' ? hasText : submissionType === 'FILE_UPLOAD' ? Boolean(file) : hasText || Boolean(file)
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!hasContent) {
-      setError('Provide at least one response')
+      setError(submissionType === 'FILE_UPLOAD' ? 'Choose a file to upload' : 'Provide text or choose a file')
       return
     }
     setError(null)
@@ -129,7 +131,7 @@ export default function SubmitAssignmentModal({
       description={
         isResubmit
           ? `This creates attempt #${(submission?.attempts ?? 1) + 1}. Earlier attempts are kept in your history.`
-          : 'Provide at least one of the three fields below — text, a file link or an external link.'
+          : submissionType === 'FILE_UPLOAD' ? 'Upload your project archive or document.' : submissionType === 'BOTH' ? 'Enter a response, upload a file, or provide both.' : 'Enter your code or written response.'
       }
       footer={
         <>
@@ -155,7 +157,7 @@ export default function SubmitAssignmentModal({
       <form id="submit-assignment-form" onSubmit={submit} noValidate className="space-y-4">
         {error ? <ErrorMessage message={error} /> : null}
 
-        <Textarea
+        {submissionType !== 'FILE_UPLOAD' ? <Textarea
           label="Text response"
           name="textResponse"
           value={form.textResponse}
@@ -165,9 +167,21 @@ export default function SubmitAssignmentModal({
           showCount
           placeholder="Write your answer here…"
           hint="Your main response — paste an essay, code or notes."
-        />
+        /> : null}
 
-        <Input
+        {submissionType !== 'TEXT' ? <div className="rounded-xl border-2 border-dashed border-slate-300 p-5 text-center">
+          <label className="cursor-pointer text-sm font-medium text-primary-700">{file ? 'Replace file' : 'Choose a project file'}
+            <input type="file" accept=".zip,.rar,.tar.gz,.pdf" className="sr-only" onChange={(event) => {
+              const selected = event.target.files?.[0] ?? null
+              if (selected && selected.size > 25 * 1024 * 1024) { setError('File must be 25 MB or smaller'); setFile(null); return }
+              setFile(selected); setError(null)
+            }} />
+          </label>
+          <p className="mt-1 text-xs text-slate-500">ZIP, RAR, TAR.GZ, or PDF · up to 25 MB</p>
+          {file ? <p className="mt-2 text-sm text-slate-700">{file.name} · {(file.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="ml-2 text-danger-600 underline" onClick={() => setFile(null)}>Remove</button></p> : null}
+        </div> : null}
+
+        {submissionType !== 'FILE_UPLOAD' ? <Input
           label="File URL"
           name="fileUrl"
           type="url"
@@ -177,9 +191,9 @@ export default function SubmitAssignmentModal({
           leftIcon={<FileText className="h-4 w-4" aria-hidden="true" />}
           maxLength={1000}
           hint="Link to a document, slide deck or repository (max 1000 characters)."
-        />
+        /> : null}
 
-        <Input
+        {submissionType !== 'FILE_UPLOAD' ? <Input
           label="External link"
           name="externalLink"
           type="url"
@@ -189,7 +203,7 @@ export default function SubmitAssignmentModal({
           leftIcon={<ExternalLink className="h-4 w-4" aria-hidden="true" />}
           maxLength={1000}
           hint="Optional — a demo, video or write-up URL."
-        />
+        /> : null}
 
         {!hasContent ? (
           <p className="text-xs text-slate-400">

@@ -9,6 +9,7 @@ import Button from '@/components/common/Button'
 import Card from '@/components/common/Card'
 import ErrorMessage from '@/components/common/ErrorMessage'
 import Input from '@/components/common/Input'
+import Textarea from '@/components/common/Textarea'
 import Skeleton from '@/components/common/Skeleton'
 import { useToast } from '@/components/common/Toast'
 import { useAuth } from '@/context/AuthContext'
@@ -32,8 +33,24 @@ const schema = z.object({
     .string()
     .min(1, 'Full name is required')
     .max(255, 'Name must be at most 255 characters'),
+  phoneNumber: z.string().optional().refine((value) => !value || /^\d{10}$/.test(value.replace(/\D/g, '')), 'Enter a 10-digit phone number'), bio: z.string().optional(), dateOfBirth: z.string().optional(),
+  collegeName: z.string().optional(), department: z.string().optional(), rollNumber: z.string().optional(),
+  academicYear: z.string().optional(), semester: z.string().optional(), skills: z.string().optional(),
+  employeeId: z.string().optional(), designation: z.string().optional(), qualification: z.string().optional(),
+  specialization: z.string().optional(), yearsOfExperience: z.string().optional(), subjectsTaught: z.string().optional(),
 })
 type FormValues = z.infer<typeof schema>
+const phoneCountries = [
+  { code: '+91', label: '🇮🇳 +91 India' }, { code: '+1', label: '🇺🇸 +1 USA / Canada' },
+  { code: '+44', label: '🇬🇧 +44 UK' }, { code: '+971', label: '🇦🇪 +971 UAE' },
+  { code: '+61', label: '🇦🇺 +61 Australia' }, { code: '+65', label: '🇸🇬 +65 Singapore' },
+  { code: '+49', label: '🇩🇪 +49 Germany' },
+]
+function parsePhone(value?: string | null) {
+  if (!value) return { code: '+91', number: '' }
+  const code = phoneCountries.find((item) => value.startsWith(item.code))?.code ?? '+91'
+  return { code, number: value.replace(/^\+\d{1,4}\s*/, '').replace(/\D/g, '').slice(-10) }
+}
 
 export default function Profile() {
   useDocumentTitle('Profile')
@@ -43,6 +60,9 @@ export default function Profile() {
   const avatarInput = useRef<HTMLInputElement>(null)
   const [avatarBusy, setAvatarBusy] = useState(false)
   const [reminderBusy, setReminderBusy] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [phoneCode, setPhoneCode] = useState('+91')
+  const [avatarFailed, setAvatarFailed] = useState(false)
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
@@ -58,7 +78,7 @@ export default function Profile() {
     try {
       await userSettingsService.uploadAvatar(file)
       const updated = await refreshUser()
-      if (updated) { queryClient.setQueryData(['auth', 'me'], updated) }
+      if (updated) { queryClient.setQueryData(['auth', 'me'], updated); setAvatarFailed(false) }
       toast.success('Profile picture updated')
     } catch (error) { toast.error(getErrorMessage(error)) }
     finally { setAvatarBusy(false); if (avatarInput.current) avatarInput.current.value = '' }
@@ -92,22 +112,30 @@ export default function Profile() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '' },
+    defaultValues: { name: '', phoneNumber: '', bio: '', dateOfBirth: '', collegeName: '', department: '', rollNumber: '', academicYear: '', semester: '', skills: '', employeeId: '', designation: '', qualification: '', specialization: '', yearsOfExperience: '', subjectsTaught: '' },
   })
 
   // Re-seed the form whenever fresh profile data arrives.
   useEffect(() => {
-    if (meQuery.data) reset({ name: meQuery.data.name })
+    if (meQuery.data) {
+      const phone = parsePhone(meQuery.data.phoneNumber)
+      setPhoneCode(phone.code)
+      reset({ name: meQuery.data.name, phoneNumber: phone.number, bio: meQuery.data.bio ?? '', dateOfBirth: meQuery.data.dateOfBirth ?? '', collegeName: meQuery.data.collegeName ?? '', department: meQuery.data.department ?? '', rollNumber: meQuery.data.rollNumber ?? '', academicYear: meQuery.data.academicYear ?? '', semester: meQuery.data.semester ?? '', skills: meQuery.data.skills ?? '', employeeId: meQuery.data.employeeId ?? '', designation: meQuery.data.designation ?? '', qualification: meQuery.data.qualification ?? '', specialization: meQuery.data.specialization ?? '', yearsOfExperience: meQuery.data.yearsOfExperience == null ? '' : String(meQuery.data.yearsOfExperience), subjectsTaught: meQuery.data.subjectsTaught ?? '' })
+    }
   }, [meQuery.data, reset])
 
   const [saved, setSaved] = useState(false)
 
   const onSubmit = async (values: FormValues) => {
     try {
-      await updateProfile({ name: values.name.trim() })
-      await meQuery.refetch()
+      const { yearsOfExperience, ...fields } = values
+      await updateProfile({ ...fields, name: values.name.trim(), phoneNumber: values.phoneNumber ? `${phoneCode} ${values.phoneNumber.replace(/\D/g, '')}` : null, dateOfBirth: fields.dateOfBirth || null, yearsOfExperience: yearsOfExperience ? Number(yearsOfExperience) : null })
+      const updated = await meQuery.refetch()
+      if (updated.data) queryClient.setQueryData(['auth', 'me'], updated.data)
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
       setSaved(true)
-      toast.success('Profile updated')
+      setIsEditing(false)
+      toast.success('Profile updated successfully!')
       window.setTimeout(() => setSaved(false), 2500)
     } catch (error) {
       toast.error(getErrorMessage(error))
@@ -157,7 +185,7 @@ export default function Profile() {
         <Card>
           <div className="flex items-center gap-3">
             <div className="group relative h-16 w-16 shrink-0">
-              {me.profileImageUrl ? <img src={me.profileImageUrl} alt={`${me.name} profile`} className="h-16 w-16 rounded-full object-cover" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-600 text-base font-semibold text-white">
+              {me.profileImageUrl && !avatarFailed ? <img src={me.profileImageUrl} alt={`${me.name} profile`} onError={() => setAvatarFailed(true)} className="h-16 w-16 rounded-full object-cover" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary-600 to-indigo-800 text-base font-semibold text-white">
               {me.name
                 .split(/\s+/)
                 .filter(Boolean)
@@ -212,19 +240,17 @@ export default function Profile() {
 
         {/* Edit name */}
         <Card className="lg:col-span-2">
-          <h2 className="text-base font-semibold text-slate-900">
-            Display name
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            This is the name your teachers and classmates see. Email and
-            password cannot be changed from here.
-          </p>
+          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold text-slate-900">Profile details</h2>
+            {!isEditing ? <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}>Edit Profile</Button> : null}
+          </div>
+          <p className="mt-1 text-sm text-slate-500">Update your personal and academic details. Email and role stay tied to your account.</p>
 
           <form
             onSubmit={handleSubmit(onSubmit)}
             noValidate
             className="mt-4 max-w-md space-y-4"
           >
+            <fieldset disabled={!isEditing} className="space-y-4">
             <Input
               label="Full name"
               leftIcon={<UserIcon className="h-4 w-4" aria-hidden="true" />}
@@ -232,9 +258,28 @@ export default function Profile() {
               required
               {...register('name')}
             />
+            <div>
+              <label htmlFor="phoneNumber" className="block text-sm font-medium text-slate-700">Phone number</label>
+              <div className="mt-1.5 flex gap-2"><select aria-label="Country calling code" value={phoneCode} onChange={(event) => setPhoneCode(event.target.value)} className="h-11 rounded-lg border border-slate-300 bg-white px-2">{phoneCountries.map((country) => <option key={country.code} value={country.code}>{country.label}</option>)}</select>
+                <input id="phoneNumber" inputMode="numeric" placeholder="98765 43210" maxLength={10} {...register('phoneNumber')} className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm" /></div>
+              {errors.phoneNumber?.message ? <span className="mt-1 block text-xs text-danger-600">{errors.phoneNumber.message}</span> : null}
+            </div>
+            <Input label="Date of birth" type="date" {...register('dateOfBirth')} />
+            <Input label="College / Institution" {...register('collegeName')} />
+            <Input label="Department" {...register('department')} />
+            <Textarea label="Bio" rows={3} {...register('bio')} />
+            {me.role === 'STUDENT' ? <>
+              <Input label="Roll number" {...register('rollNumber')} /><Input label="Academic year" {...register('academicYear')} />
+              <Input label="Semester" {...register('semester')} /><Input label="Skills" {...register('skills')} />
+            </> : <>
+              <Input label="Employee ID" {...register('employeeId')} /><Input label="Designation" {...register('designation')} />
+              <Input label="Qualification" {...register('qualification')} /><Input label="Specialization" {...register('specialization')} />
+              <Input label="Years of experience" type="number" min="0" {...register('yearsOfExperience')} /><Input label="Subjects taught" {...register('subjectsTaught')} />
+            </>}
+            </fieldset>
 
             <div className="flex items-center gap-3">
-              <Button
+              {isEditing ? <Button
                 type="submit"
                 loading={isSubmitting}
                 disabled={!isDirty || isSubmitting}
@@ -247,8 +292,9 @@ export default function Profile() {
                 }
               >
                 {isSubmitting ? 'Saving…' : saved ? 'Saved' : 'Save changes'}
-              </Button>
-              {!isDirty ? (
+              </Button> : null}
+              {isEditing ? <Button type="button" variant="ghost" onClick={() => { reset(); setIsEditing(false) }}>Cancel</Button> : null}
+              {isEditing && !isDirty ? (
                 <span className="text-xs text-slate-400">No changes yet</span>
               ) : null}
             </div>

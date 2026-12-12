@@ -12,6 +12,21 @@ export interface UserResponse {
   email: string
   role: Role
   profileImageUrl?: string | null
+  phoneNumber?: string | null
+  bio?: string | null
+  dateOfBirth?: string | null
+  collegeName?: string | null
+  department?: string | null
+  rollNumber?: string | null
+  academicYear?: string | null
+  semester?: string | null
+  skills?: string | null
+  employeeId?: string | null
+  designation?: string | null
+  qualification?: string | null
+  specialization?: string | null
+  yearsOfExperience?: number | null
+  subjectsTaught?: string | null
   createdAt?: string
   updatedAt?: string
 }
@@ -56,4 +71,19 @@ export interface LoginRequest {
 /** PUT /auth/profile request (backend `UpdateProfileRequest`) — name only. */
 export interface UpdateProfileRequest {
   name?: string
+  phoneNumber?: string | null
+  bio?: string
+  dateOfBirth?: string | null
+  collegeName?: string
+  department?: string
+  rollNumber?: string
+  academicYear?: string
+  semester?: string
+  skills?: string
+  employeeId?: string
+  designation?: string
+  qualification?: string
+  specialization?: string
+  yearsOfExperience?: number | string | null
+  subjectsTaught?: string
 }

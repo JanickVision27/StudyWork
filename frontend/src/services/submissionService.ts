@@ -19,24 +19,24 @@ export const submissionService = {
   /** POST /submissions/assignment/{assignmentId} (enrolled STUDENT) → attempt #1. */
   async submit(
     assignmentId: string,
-    payload: CreateSubmissionRequest,
+    payload: CreateSubmissionRequest & { file?: File | null },
   ): Promise<SubmissionResponse> {
-    const { data } = await api.post<SubmissionResponse>(
-      `/submissions/assignment/${assignmentId}`,
-      payload,
-    )
+    const form = new FormData()
+    if (payload.textResponse) form.append('content', payload.textResponse)
+    if (payload.file) form.append('file', payload.file)
+    const { data } = await api.post<SubmissionResponse>(`/submissions/assignment/${assignmentId}`, form)
     return data
   },
 
   /** POST /submissions/{id}/resubmit (owner STUDENT) → attempt N+1. */
   async resubmit(
     submissionId: string,
-    payload: ResubmitRequest,
+    payload: ResubmitRequest & { file?: File | null },
   ): Promise<SubmissionResponse> {
-    const { data } = await api.post<SubmissionResponse>(
-      `/submissions/${submissionId}/resubmit`,
-      payload,
-    )
+    const form = new FormData()
+    if (payload.textResponse) form.append('content', payload.textResponse)
+    if (payload.file) form.append('file', payload.file)
+    const { data } = await api.post<SubmissionResponse>(`/submissions/${submissionId}/resubmit`, form)
     return data
   },
 

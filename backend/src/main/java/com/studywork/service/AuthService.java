@@ -29,6 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Authentication and profile operations (STEP 9).
@@ -52,6 +54,7 @@ import java.time.LocalDateTime;
  */
 @Service
 public class AuthService {
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     /** Email shape accepted by the service layer (mirrors {@code @Email}). */
     private static final java.util.regex.Pattern EMAIL_PATTERN =
@@ -199,8 +202,27 @@ public class AuthService {
         if (request.getName() != null && !request.getName().isBlank()) {
             user.setFullName(request.getName().trim());
         }
-        // Only the name is changeable here (email/password excluded by design).
-        return UserResponse.from(userRepository.save(user));
+        if (request.getPhoneNumber()!=null) user.setPhoneNumber(request.getPhoneNumber());
+        if (request.getBio()!=null) user.setBio(request.getBio());
+        if (request.isDateOfBirthProvided()) user.setDateOfBirth(request.parseDateOfBirth());
+        if (request.getCollegeName()!=null) user.setCollegeName(request.getCollegeName());
+        if (request.getDepartment()!=null) user.setDepartment(request.getDepartment());
+        if (request.getRollNumber()!=null) user.setRollNumber(request.getRollNumber());
+        if (request.getAcademicYear()!=null) user.setAcademicYear(request.getAcademicYear());
+        if (request.getSemester()!=null) user.setSemester(request.getSemester());
+        if (request.getSkills()!=null) user.setSkills(request.getSkills());
+        if (request.getEmployeeId()!=null) user.setEmployeeId(request.getEmployeeId());
+        if (request.getDesignation()!=null) user.setDesignation(request.getDesignation());
+        if (request.getQualification()!=null) user.setQualification(request.getQualification());
+        if (request.getSpecialization()!=null) user.setSpecialization(request.getSpecialization());
+        if (request.isYearsOfExperienceProvided()) user.setYearsOfExperience(request.parseYearsOfExperience());
+        if (request.getSubjectsTaught()!=null) user.setSubjectsTaught(request.getSubjectsTaught());
+        try {
+            return UserResponse.from(userRepository.save(user));
+        } catch (RuntimeException ex) {
+            log.error("Failed to update profile for authenticated user {}", email, ex);
+            throw ex;
+        }
     }
 
     private AuthResponse buildAuthResponse(User user) {

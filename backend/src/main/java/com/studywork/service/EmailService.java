@@ -30,9 +30,26 @@ public class EmailService {
 
     @Async
     public void sendOtpEmail(String toEmail, String name, String otp) {
-        send(toEmail, "Verify your StudyWork email", "<h1>Welcome to StudyWork</h1><p>Hi "
-                + escape(name) + ", use this code to verify your email:</p><div style='font-size:36px;font-weight:bold;letter-spacing:10px;padding:20px;background:#f1f5f9'>"
-                + escape(otp) + "</div><p>This code expires in 10 minutes.</p>");
+        String spacedOtp = otp == null ? "" : String.join(" ", otp.split(""));
+        String html = """
+                <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+                <style>@media(max-width:600px){.container{width:100%!important}.pad{padding:24px!important}.code{font-size:27px!important;letter-spacing:5px!important}}</style>
+                </head><body style="margin:0;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;padding:32px 12px"><tr><td align="center">
+                <table role="presentation" class="container" width="560" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(15,23,42,.08)">
+                <tr><td style="padding:25px 32px;background:linear-gradient(120deg,#4f46e5,#3730a3);color:#fff;font-size:18px;font-weight:700">&#127891; StudyWork <span style="font-size:13px;font-weight:400;opacity:.9">Academic Platform</span></td></tr>
+                <tr><td class="pad" style="padding:36px 40px 28px"><h1 style="margin:0 0 18px;font-size:25px;line-height:1.25;color:#0f172a">Verify Your Email Address</h1>
+                <p style="margin:0 0 12px;font-size:16px">Hello, {{name}}</p>
+                <p style="margin:0 0 24px;color:#475569;font-size:15px;line-height:1.65">Use the verification code below to complete your registration and secure your StudyWork account.</p>
+                <div style="padding:23px 12px 18px;text-align:center;background:#eef2ff;border:2px dashed #6366f1;border-radius:12px">
+                <div class="code" style="font-family:'Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#312e81">{{otp}}</div>
+                <p style="margin:13px 0 0;color:#475569;font-size:12px">&#9201; Valid for 10 minutes. Do not share this code with anyone.</p></div>
+                <div style="margin-top:22px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;color:#475569;font-size:13px;line-height:1.6">&#128274; If you did not request this verification, you can safely ignore this email.</div>
+                </td></tr><tr><td style="padding:20px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;color:#64748b;font-size:11px;line-height:1.7">
+                StudyWork Academic Assignment Platform &bull; TalentSprint<br>This is an automated security message. Please do not reply directly to this email.</td></tr>
+                </table></td></tr></table></body></html>
+                """.replace("{{name}}", escape(name)).replace("{{otp}}", escape(spacedOtp));
+        send(toEmail, "Verify your StudyWork email", html);
     }
 
     @Async

@@ -127,6 +127,7 @@ public class AssignmentService {
         assignment.setInstructions(request.getInstructions());
         assignment.setTotalMarks(request.getTotalMarks());
         assignment.setDueDate(request.getDueDate());
+        assignment.setSubmissionType(request.getSubmissionType() == null ? com.studywork.enums.SubmissionType.TEXT : request.getSubmissionType());
         assignment.setStatus(AssignmentStatus.DRAFT);
 
         Assignment saved = assignmentRepository.save(assignment);
@@ -220,6 +221,7 @@ public class AssignmentService {
             validateFutureDueDate(request.getDueDate());
             assignment.setDueDate(request.getDueDate());
         }
+        if (request.getSubmissionType() != null) assignment.setSubmissionType(request.getSubmissionType());
         // Submissions are never modified by an assignment update.
         Assignment saved = assignmentRepository.save(assignment);
         return AssignmentResponse.from(saved,

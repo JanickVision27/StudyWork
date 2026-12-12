@@ -12,6 +12,7 @@ import com.studywork.entity.User;
 import com.studywork.enums.AssignmentStatus;
 import com.studywork.enums.Role;
 import com.studywork.enums.SubmissionStatus;
+import com.studywork.enums.SubmissionType;
 import com.studywork.exception.BadRequestException;
 import com.studywork.exception.BusinessRuleException;
 import com.studywork.exception.DuplicateResourceException;
@@ -82,6 +83,18 @@ public class SubmissionService {
     @Transactional
     public SubmissionResponse submitAssignment(String email, UUID assignmentId,
                                                CreateSubmissionRequest request) {
+        return submitAssignment(email, assignmentId, request, request.getFileUrl(), null);
+    }
+
+    @Transactional
+    public SubmissionResponse submitAssignment(String email, UUID assignmentId,
+            CreateSubmissionRequest request, String uploadedFileUrl, String uploadedFileName) {
+        return submitAssignment(email, assignmentId, request, uploadedFileUrl, uploadedFileName, null);
+    }
+
+    @Transactional
+    public SubmissionResponse submitAssignment(String email, UUID assignmentId,
+            CreateSubmissionRequest request, String uploadedFileUrl, String uploadedFileName, Long uploadedFileSize) {
         User student = requireUser(email);
         requireRole(student, Role.STUDENT, "Only students can submit assignments");
 
@@ -103,10 +116,18 @@ public class SubmissionService {
             throw new DuplicateResourceException(
                     "You have already submitted this assignment; use resubmit instead");
         }
-        if (!request.hasAnyContent()) {
-            throw new BadRequestException(
-                    "Provide at least one of textResponse, fileUrl or externalLink");
+        boolean hasText = request.getTextResponse() != null && !request.getTextResponse().isBlank();
+        boolean hasFile = uploadedFileUrl != null && !uploadedFileUrl.isBlank();
+        SubmissionType type = assignment.getSubmissionType() == null ? SubmissionType.TEXT : assignment.getSubmissionType();
+        if ((type == SubmissionType.TEXT && !hasText)
+                || (type == SubmissionType.FILE_UPLOAD && !hasFile)
+                || (type == SubmissionType.BOTH && !hasText && !hasFile)) {
+            throw new BadRequestException(type == SubmissionType.FILE_UPLOAD
+                    ? "Upload a file to submit this assignment"
+                    : type == SubmissionType.TEXT ? "Enter a text response to submit this assignment"
+                    : "Provide text or upload a file to submit this assignment");
         }
+        if (type == SubmissionType.TEXT) { uploadedFileUrl = null; uploadedFileName = null; }
 
         LocalDateTime submittedAt = LocalDateTime.now();
         SubmissionStatus status = isLate(assignment, submittedAt)
@@ -118,10 +139,16 @@ public class SubmissionService {
         submission.setStudent(student);
         submission.setStatus(status);
         submission.setSubmittedAt(submittedAt);
+        submission.setFileUrl(uploadedFileUrl);
+        submission.setFileName(uploadedFileName);
+        submission.setFileSize(uploadedFileSize);
         submission = submissionRepository.save(submission);
 
-        attemptRepository.save(buildAttempt(submission, 1, request.getTextResponse(),
-                request.getFileUrl(), request.getExternalLink(), submittedAt));
+        SubmissionAttempt attempt = buildAttempt(submission, 1, request.getTextResponse(),
+                uploadedFileUrl, request.getExternalLink(), submittedAt);
+        attempt.setFileName(uploadedFileName);
+        attempt.setFileSize(uploadedFileSize);
+        attemptRepository.save(attempt);
 
         return toResponse(submission);
     }
@@ -133,6 +160,12 @@ public class SubmissionService {
     @Transactional
     public SubmissionResponse resubmit(String email, UUID submissionId,
                                        ResubmitRequest request) {
+        return resubmit(email, submissionId, request, request.getFileUrl(), null, null);
+    }
+
+    @Transactional
+    public SubmissionResponse resubmit(String email, UUID submissionId, ResubmitRequest request,
+            String uploadedFileUrl, String uploadedFileName, Long uploadedFileSize) {
         User student = requireUser(email);
         requireRole(student, Role.STUDENT, "Only students can resubmit assignments");
 
@@ -151,10 +184,14 @@ public class SubmissionService {
             throw new BusinessRuleException(
                     "This submission has been graded and cannot be resubmitted");
         }
-        if (!request.hasAnyContent()) {
-            throw new BadRequestException(
-                    "Provide at least one of textResponse, fileUrl or externalLink");
-        }
+        boolean hasText = request.getTextResponse() != null && !request.getTextResponse().isBlank();
+        boolean hasFile = uploadedFileUrl != null && !uploadedFileUrl.isBlank();
+        SubmissionType type = assignment.getSubmissionType() == null ? SubmissionType.TEXT : assignment.getSubmissionType();
+        if ((type == SubmissionType.TEXT && !hasText)
+                || (type == SubmissionType.FILE_UPLOAD && !hasFile)
+                || (type == SubmissionType.BOTH && !hasText && !hasFile))
+            throw new BadRequestException("Resubmission does not match the assignment submission format");
+        if (type == SubmissionType.TEXT) { uploadedFileUrl = null; uploadedFileName = null; uploadedFileSize = null; }
 
         int nextAttempt = attemptRepository
                 .findBySubmissionIdOrderByAttemptNumberDesc(submissionId).stream()
@@ -162,9 +199,15 @@ public class SubmissionService {
                 .max().orElse(0) + 1;
 
         LocalDateTime submittedAt = LocalDateTime.now();
-        attemptRepository.save(buildAttempt(submission, nextAttempt,
-                request.getTextResponse(), request.getFileUrl(),
-                request.getExternalLink(), submittedAt));
+        SubmissionAttempt newAttempt = buildAttempt(submission, nextAttempt,
+                request.getTextResponse(), uploadedFileUrl,
+                request.getExternalLink(), submittedAt);
+        newAttempt.setFileName(uploadedFileName);
+        newAttempt.setFileSize(uploadedFileSize);
+        attemptRepository.save(newAttempt);
+        submission.setFileUrl(uploadedFileUrl);
+        submission.setFileName(uploadedFileName);
+        submission.setFileSize(uploadedFileSize);
 
         // RESUBMISSION_REQUESTED returns to SUBMITTED (awaiting regrade);
         // SUBMITTED/LATE keep their state; submittedAt stays at the original

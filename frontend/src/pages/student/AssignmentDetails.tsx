@@ -554,6 +554,7 @@ export default function AssignmentDetails() {
         open={submitOpen}
         onClose={() => setSubmitOpen(false)}
         assignmentId={assignmentId}
+        submissionType={assignment.submissionType ?? 'TEXT'}
         submission={submission}
         onSaved={() => {
           void submissionQuery.refetch()

@@ -21,6 +21,9 @@ public class SubmissionResponse {
     private LocalDateTime submittedAt;
     private SubmissionAttemptResponse latestAttempt;
     private int attempts;
+    private String fileUrl;
+    private String fileName;
+    private Long fileSize;
 
     public SubmissionResponse() {
     }
@@ -42,6 +45,9 @@ public class SubmissionResponse {
         }
         dto.status = submission.getStatus() != null ? submission.getStatus().name() : null;
         dto.submittedAt = submission.getSubmittedAt();
+        dto.fileUrl = submission.getFileUrl();
+        dto.fileName = submission.getFileName();
+        dto.fileSize = submission.getFileSize();
         dto.attempts = orderedAttempts == null ? 0 : orderedAttempts.size();
         if (orderedAttempts != null && !orderedAttempts.isEmpty()) {
             dto.latestAttempt = SubmissionAttemptResponse.from(
@@ -113,4 +119,10 @@ public class SubmissionResponse {
     public void setAttempts(int attempts) {
         this.attempts = attempts;
     }
+    public String getFileUrl() { return fileUrl; }
+    public void setFileUrl(String fileUrl) { this.fileUrl = fileUrl; }
+    public String getFileName() { return fileName; }
+    public void setFileName(String fileName) { this.fileName = fileName; }
+    public Long getFileSize() { return fileSize; }
+    public void setFileSize(Long fileSize) { this.fileSize = fileSize; }
 }

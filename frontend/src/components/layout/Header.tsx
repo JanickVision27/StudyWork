@@ -32,10 +32,12 @@ export default function Header({ onMenuClick }: HeaderProps) {
   const navigate = useNavigate()
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
   // Close the dropdown whenever the route changes.
   useEffect(() => setMenuOpen(false), [location.pathname])
+  useEffect(() => setAvatarFailed(false), [user?.profileImageUrl])
 
   // Close on outside click.
   useEffect(() => {
@@ -153,7 +155,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
               aria-label="Account menu"
               className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white p-1 pr-2 text-sm hover:bg-slate-50"
             >
-              {user?.profileImageUrl ? <img src={user.profileImageUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 text-xs font-semibold text-white">{initials || '?'}</span>}
+              {user?.profileImageUrl && !avatarFailed ? <img src={user.profileImageUrl} alt="" onError={() => setAvatarFailed(true)} className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary-600 to-indigo-800 text-xs font-semibold text-white">{initials || '?'}</span>}
               <ChevronDown
                 className={cn(
                   'h-4 w-4 text-slate-400 transition-transform',

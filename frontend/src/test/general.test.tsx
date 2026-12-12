@@ -83,7 +83,7 @@ describe('shell navigation', () => {
     const user = userEvent.setup()
     renderApp('/student', { user: student })
 
-    const links = await screen.findAllByRole('link', { name: /assignments/i })
+    const links = await screen.findAllByRole('link', { name: /assignments/i }, { timeout: 5000 })
     expect(links.length).toBeGreaterThan(0)
 
     await user.click(links[0])

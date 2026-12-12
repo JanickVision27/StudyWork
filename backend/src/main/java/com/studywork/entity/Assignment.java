@@ -2,6 +2,7 @@ package com.studywork.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.studywork.enums.AssignmentStatus;
+import com.studywork.enums.SubmissionType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -61,6 +62,10 @@ public class Assignment {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
     private AssignmentStatus status = AssignmentStatus.DRAFT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "submission_type", nullable = false, length = 20)
+    private SubmissionType submissionType = SubmissionType.TEXT;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -184,6 +189,9 @@ public class Assignment {
     public void setStatus(AssignmentStatus status) {
         this.status = status;
     }
+
+    public SubmissionType getSubmissionType() { return submissionType; }
+    public void setSubmissionType(SubmissionType submissionType) { this.submissionType = submissionType; }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

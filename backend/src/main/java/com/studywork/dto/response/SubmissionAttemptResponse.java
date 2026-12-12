@@ -12,6 +12,8 @@ public class SubmissionAttemptResponse {
     private Integer attemptNumber;
     private String textResponse;
     private String fileUrl;
+    private String fileName;
+    private Long fileSize;
     private String externalLink;
     private LocalDateTime submittedAt;
 
@@ -25,6 +27,8 @@ public class SubmissionAttemptResponse {
         dto.attemptNumber = attempt.getAttemptNumber();
         dto.textResponse = attempt.getTextResponse();
         dto.fileUrl = attempt.getFileUrl();
+        dto.fileName = attempt.getFileName();
+        dto.fileSize = attempt.getFileSize();
         dto.externalLink = attempt.getExternalLink();
         dto.submittedAt = attempt.getSubmittedAt();
         return dto;
@@ -61,6 +65,10 @@ public class SubmissionAttemptResponse {
     public void setFileUrl(String fileUrl) {
         this.fileUrl = fileUrl;
     }
+    public String getFileName() { return fileName; }
+    public void setFileName(String fileName) { this.fileName = fileName; }
+    public Long getFileSize() { return fileSize; }
+    public void setFileSize(Long fileSize) { this.fileSize = fileSize; }
 
     public String getExternalLink() {
         return externalLink;

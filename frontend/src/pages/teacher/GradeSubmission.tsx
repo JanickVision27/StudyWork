@@ -287,10 +287,10 @@ export default function GradeSubmission() {
                     href={latest.fileUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="flex items-center gap-1.5 break-all text-primary-600 hover:underline"
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary-50 px-3 py-2 font-medium text-primary-700 hover:bg-primary-100"
                   >
                     <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {latest.fileUrl}
+                    Download Submitted Project ({latest.fileName ?? 'file'}){latest.fileSize != null ? ` · ${(latest.fileSize / (1024 * 1024)).toFixed(2)} MB` : ''}
                   </a>
                 ) : null}
                 {latest.externalLink ? (

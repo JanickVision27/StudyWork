@@ -16,6 +16,8 @@ export interface SubmissionAttemptResponse {
   attemptNumber: number
   textResponse?: string | null
   fileUrl?: string | null
+  fileName?: string | null
+  fileSize?: number | null
   externalLink?: string | null
   submittedAt: string
 }

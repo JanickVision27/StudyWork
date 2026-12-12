@@ -49,6 +49,13 @@ public class Submission {
     @Column(name = "status", nullable = false, length = 30)
     private SubmissionStatus status;
 
+    @Column(name = "file_url", length = 500)
+    private String fileUrl;
+
+    @Column(name = "file_name", length = 255)
+    private String fileName;
+    @Column(name = "file_size") private Long fileSize;
+
     @Column(name = "submitted_at")
     private LocalDateTime submittedAt;
 
@@ -138,6 +145,12 @@ public class Submission {
     public void setStatus(SubmissionStatus status) {
         this.status = status;
     }
+    public String getFileUrl() { return fileUrl; }
+    public void setFileUrl(String fileUrl) { this.fileUrl = fileUrl; }
+    public String getFileName() { return fileName; }
+    public void setFileName(String fileName) { this.fileName = fileName; }
+    public Long getFileSize() { return fileSize; }
+    public void setFileSize(Long fileSize) { this.fileSize = fileSize; }
 
     public LocalDateTime getSubmittedAt() {
         return submittedAt;

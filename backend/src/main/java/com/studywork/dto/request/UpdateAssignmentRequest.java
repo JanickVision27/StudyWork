@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import com.studywork.enums.SubmissionType;
 
 /**
  * PUT /api/v1/assignments/{id} payload — all fields optional; only provided
@@ -21,6 +22,7 @@ public class UpdateAssignmentRequest {
     private BigDecimal totalMarks;
 
     private LocalDateTime dueDate;
+    private SubmissionType submissionType;
 
     public UpdateAssignmentRequest() {
     }
@@ -64,4 +66,6 @@ public class UpdateAssignmentRequest {
     public void setDueDate(LocalDateTime dueDate) {
         this.dueDate = dueDate;
     }
+    public SubmissionType getSubmissionType() { return submissionType; }
+    public void setSubmissionType(SubmissionType submissionType) { this.submissionType = submissionType; }
 }

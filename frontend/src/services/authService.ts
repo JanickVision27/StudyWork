@@ -63,7 +63,7 @@ export const authService = {
 
   /** PUT /auth/profile — backend allows changing the name only. */
   async updateProfile(payload: UpdateProfileRequest): Promise<UserResponse> {
-    const { data } = await api.put<UserResponse>('/auth/profile', payload)
+    const { data } = await api.put<UserResponse>('/users/profile', payload)
     const session = readSession()
     if (session) writeSession({ ...session, user: data }, isPersistent())
     return data
