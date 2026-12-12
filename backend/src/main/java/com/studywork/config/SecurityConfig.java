@@ -73,6 +73,8 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/actuator/health")
                         .permitAll()
+                        .requestMatchers("/uploads/**")
+                        .permitAll()
                         // Everything else requires a valid JWT.
                         .anyRequest().authenticated())
                 // Register the JWT filter before the standard username/password filter.

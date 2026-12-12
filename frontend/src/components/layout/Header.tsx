@@ -153,9 +153,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
               aria-label="Account menu"
               className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white p-1 pr-2 text-sm hover:bg-slate-50"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 text-xs font-semibold text-white">
-                {initials || '?'}
-              </span>
+              {user?.profileImageUrl ? <img src={user.profileImageUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 text-xs font-semibold text-white">{initials || '?'}</span>}
               <ChevronDown
                 className={cn(
                   'h-4 w-4 text-slate-400 transition-transform',

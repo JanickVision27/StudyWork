@@ -55,13 +55,19 @@ public class User {
     @Column(name = "is_email_verified", nullable = false)
     private boolean emailVerified;
 
-    @Column(name = "verification_otp", length = 10)
+    @Column(name = "verification_otp", length = 6)
     @JsonIgnore
     private String verificationOtp;
 
     @Column(name = "otp_expiry_time")
     @JsonIgnore
     private LocalDateTime otpExpiryTime;
+
+    @Column(name = "profile_image_url", length = 500)
+    private String profileImageUrl;
+
+    @Column(name = "reminder_preference_days", nullable = false)
+    private int reminderPreferenceDays = 1;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -177,6 +183,10 @@ public class User {
     public void setVerificationOtp(String verificationOtp) { this.verificationOtp = verificationOtp; }
     public LocalDateTime getOtpExpiryTime() { return otpExpiryTime; }
     public void setOtpExpiryTime(LocalDateTime otpExpiryTime) { this.otpExpiryTime = otpExpiryTime; }
+    public String getProfileImageUrl() { return profileImageUrl; }
+    public void setProfileImageUrl(String profileImageUrl) { this.profileImageUrl = profileImageUrl; }
+    public int getReminderPreferenceDays() { return reminderPreferenceDays; }
+    public void setReminderPreferenceDays(int reminderPreferenceDays) { this.reminderPreferenceDays = reminderPreferenceDays; }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

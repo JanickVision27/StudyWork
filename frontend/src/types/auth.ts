@@ -11,6 +11,7 @@ export interface UserResponse {
   name: string
   email: string
   role: Role
+  profileImageUrl?: string | null
   createdAt?: string
   updatedAt?: string
 }

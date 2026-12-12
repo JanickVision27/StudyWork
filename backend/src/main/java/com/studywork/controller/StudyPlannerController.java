@@ -14,6 +14,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/study-plans")
@@ -39,5 +40,15 @@ public class StudyPlannerController {
     public ResponseEntity<ApiResponse<StudyPlanResponse>> approve(@AuthenticationPrincipal UserDetails user,
             @Valid @RequestBody PlannerDraft request) {
         return ResponseEntity.ok(ApiResponse.success("Plan approved and synced to calendar", planner.approve(user.getUsername(), request)));
+    }
+    @PutMapping("/draft")
+    public ResponseEntity<ApiResponse<PlannerDraft>> updateDraft(@AuthenticationPrincipal UserDetails user,
+            @RequestBody PlannerDraft request) {
+        return ResponseEntity.ok(ApiResponse.success("Draft updated", planner.validateDraft(user.getUsername(), request)));
+    }
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@AuthenticationPrincipal UserDetails user, @PathVariable UUID id) {
+        planner.deletePlan(user.getUsername(), id);
+        return ResponseEntity.ok(ApiResponse.success("Study plan and pending tasks removed", null));
     }
 }

@@ -21,6 +21,9 @@ export const plannerService = {
     const { data } = await api.post<StudyPlanResponse>('/study-plans/approve', draft)
     return data
   },
+  async deletePlan(id: string): Promise<void> {
+    await api.delete(`/study-plans/${id}`)
+  },
   async events(startDate: string, endDate: string): Promise<CalendarEvent[]> {
     const { data } = await api.get<CalendarEvent[]>('/calendar/events', { params: { startDate, endDate } })
     return data

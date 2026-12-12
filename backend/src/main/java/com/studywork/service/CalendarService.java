@@ -41,7 +41,8 @@ public class CalendarService {
         User student = users.findByEmail(email).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         if (student.getRole() != Role.STUDENT) throw new ForbiddenException("Study calendar is for students");
         Set<UUID> classroomIds = memberships.findByStudentId(student.getId()).stream()
-                .filter(m -> m.getStatus() == ClassMemberStatus.ACTIVE).map(m -> m.getClassroom().getId()).collect(Collectors.toSet());
+                .filter(m -> m.getStatus() == ClassMemberStatus.ACTIVE && m.getClassroom() != null && m.getClassroom().isActive())
+                .map(m -> m.getClassroom().getId()).collect(Collectors.toSet());
         List<CalendarEventResponse> result = new ArrayList<>();
         if (!classroomIds.isEmpty()) {
             assignments.findByClassroomIdInAndStatus(new ArrayList<>(classroomIds), AssignmentStatus.PUBLISHED).stream()
@@ -49,13 +50,14 @@ public class CalendarService {
                     .map(this::assignmentEvent).forEach(result::add);
         }
         tasks.findByStudentId(student.getId()).stream().filter(t -> t.getDueDate() != null)
+                .filter(t -> t.getStatus() != com.studywork.enums.StudyTaskStatus.CANCELLED)
                 .filter(t -> !t.getDueDate().toLocalDate().isBefore(start) && !t.getDueDate().toLocalDate().isAfter(end))
                 .map(this::taskEvent).forEach(result::add);
         result.sort((a, b) -> a.date().compareTo(b.date()));
         return result;
     }
     private CalendarEventResponse assignmentEvent(Assignment a) {
-        return new CalendarEventResponse("ASSIGNMENT_DUE", a.getId(), a.getTitle(),
+        return new CalendarEventResponse("ASSIGNMENT", a.getId(), a.getTitle(),
                 a.getClassroom().getClassName(), null, a.getDueDate().toLocalDate(),
                 a.getTotalMarks() == null ? null : a.getTotalMarks().intValue(), null, null, false);
     }

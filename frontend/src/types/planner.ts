@@ -23,7 +23,7 @@ export interface PlannerDraft {
   days: PlannerDayDraft[]
 }
 export interface CalendarEvent {
-  type: 'ASSIGNMENT_DUE' | 'STUDY_TASK'
+  type: 'ASSIGNMENT' | 'STUDY_TASK'
   id: string
   title: string
   classroomName?: string | null

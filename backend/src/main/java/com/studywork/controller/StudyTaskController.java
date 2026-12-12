@@ -134,7 +134,7 @@ public class StudyTaskController {
         return ResponseEntity.ok(ApiResponse.success("Task status updated", data));
     }
 
-    @PatchMapping("/{id}/toggle-complete")
+    @PatchMapping({"/{id}/toggle-complete", "/{id}/toggle"})
     public ResponseEntity<ApiResponse<StudyTaskResponse>> toggleComplete(
             @AuthenticationPrincipal UserDetails principal, @PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.success("Task completion updated",

@@ -15,6 +15,7 @@ public class UserResponse {
     private String name;
     private String email;
     private String role;
+    private String profileImageUrl;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -28,6 +29,7 @@ public class UserResponse {
         dto.name = user.getFullName();
         dto.email = user.getEmail();
         dto.role = user.getRole() != null ? user.getRole().name() : null;
+        dto.profileImageUrl = user.getProfileImageUrl();
         dto.createdAt = user.getCreatedAt();
         dto.updatedAt = user.getUpdatedAt();
         return dto;
@@ -64,6 +66,9 @@ public class UserResponse {
     public void setRole(String role) {
         this.role = role;
     }
+
+    public String getProfileImageUrl() { return profileImageUrl; }
+    public void setProfileImageUrl(String profileImageUrl) { this.profileImageUrl = profileImageUrl; }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

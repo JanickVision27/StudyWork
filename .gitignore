@@ -1,5 +1,6 @@
 # Build output
 target/
+backend/uploads/
 
 # Local environment / secrets (see root .env.example)
 .env

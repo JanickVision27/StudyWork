@@ -98,8 +98,8 @@ describe('shell navigation', () => {
       'Dashboard',
       'My Classrooms',
       'Assignments',
-      'Study Tasks',
       'AI Study Planner',
+      'Study Calendar',
       'My Submissions',
       'Profile',
     ]) {
@@ -107,5 +107,6 @@ describe('shell navigation', () => {
         await screen.findAllByRole('link', { name: new RegExp(label, 'i') }),
       ).not.toHaveLength(0)
     }
+    expect(screen.queryByRole('link', { name: 'Study Tasks' })).not.toBeInTheDocument()
   })
 })

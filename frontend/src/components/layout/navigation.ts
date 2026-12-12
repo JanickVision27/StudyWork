@@ -4,7 +4,6 @@ import {
   CalendarDays,
   FileCheck2,
   LayoutDashboard,
-  ListTodo,
   PenLine,
   School,
   Sparkles,
@@ -37,13 +36,12 @@ export interface Crumb {
   to?: string
 }
 
-/** Student sidebar: Dashboard, My Classrooms, Assignments, Study Tasks,
- *  AI Study Planner, My Submissions, Profile. */
+/** Student sidebar: Dashboard, My Classrooms, Assignments, Planner, Calendar,
+ *  My Submissions, Profile. */
 export const STUDENT_NAV: NavItem[] = [
   { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/student/classrooms', label: 'My Classrooms', icon: School },
   { to: '/student/assignments', label: 'Assignments', icon: ClipboardList },
-  { to: '/student/tasks', label: 'Study Tasks', icon: ListTodo },
   { to: '/student/plans', label: 'AI Study Planner', icon: Sparkles },
   { to: '/student/calendar', label: 'Study Calendar', icon: CalendarDays },
   { to: '/student/submissions', label: 'My Submissions', icon: FileCheck2 },

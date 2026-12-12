@@ -44,6 +44,17 @@ public class EmailService {
                 + "<br>Maximum score: " + maxScore + "</p><p>" + escape(description) + "</p>");
     }
 
+    @Async
+    public void sendAssignmentDueReminderEmail(String toEmail, String studentName, String assignmentTitle,
+            String classroomName, String dueDate, int daysRemaining) {
+        String when = daysRemaining == 0 ? "today" : "in " + daysRemaining + " day" + (daysRemaining == 1 ? "" : "s");
+        send(toEmail, "Reminder: " + assignmentTitle + " is due " + when,
+                "<h1>Assignment deadline reminder</h1><p>Hi " + escape(studentName)
+                + ", this is a reminder that <b>" + escape(assignmentTitle) + "</b> in <b>"
+                + escape(classroomName) + "</b> is due " + escape(when) + " (" + escape(dueDate)
+                + ").</p><p>Open StudyWork to review the instructions and submit your work.</p>");
+    }
+
     private void send(String to, String subject, String html) {
         if (apiKey.isBlank() || senderEmail.isBlank()) {
             log.warn("Brevo is not configured; email to {} was not sent", to);

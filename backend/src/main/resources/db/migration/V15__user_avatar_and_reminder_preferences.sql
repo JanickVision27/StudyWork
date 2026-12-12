@@ -1,0 +1,3 @@
+ALTER TABLE users ADD COLUMN profile_image_url VARCHAR(500);
+ALTER TABLE users ADD COLUMN reminder_preference_days INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE users ALTER COLUMN verification_otp SET DATA TYPE VARCHAR(6);

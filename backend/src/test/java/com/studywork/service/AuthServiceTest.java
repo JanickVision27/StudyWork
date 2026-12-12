@@ -2,6 +2,7 @@ package com.studywork.service;
 
 import com.studywork.dto.request.RegisterRequest;
 import com.studywork.dto.response.AuthResponse;
+import com.studywork.dto.response.RegistrationResponse;
 import com.studywork.entity.User;
 import com.studywork.enums.Role;
 import com.studywork.exception.BadRequestException;
@@ -88,11 +89,12 @@ class AuthServiceTest {
     // ------------------------------------------------------------------
 
     @Test
-    void successfulRegistrationReturnsTokenAndSavesUser() {
+    void successfulRegistrationRequiresVerificationAndSavesUser() {
         when(userRepository.existsByEmail("new@study.test")).thenReturn(false);
 
-        AuthResponse response = service.register(request(
-                "New User", "New@Study.TEST", "password123", "STUDENT", null));
+        RegisterRequest registrationRequest = request(
+                "New User", "new@study.test", "password123", "STUDENT", null);
+        RegistrationResponse response = service.register(registrationRequest);
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
@@ -100,9 +102,8 @@ class AuthServiceTest {
         assertThat(saved.getEmail()).isEqualTo("new@study.test"); // normalized
         assertThat(saved.getFullName()).isEqualTo("New User");
         assertThat(saved.getRole()).isEqualTo(Role.STUDENT);
-        assertThat(response.getToken()).isEqualTo("jwt-token");
-        assertThat(response.getUser().getEmail()).isEqualTo("new@study.test");
-        assertThat(response.getExpiresIn()).isEqualTo(3600L);
+        assertThat(response.isRequiresVerification()).isTrue();
+        assertThat(response.getEmail()).isEqualTo(registrationRequest.getEmail());
     }
 
     @Test
@@ -164,13 +165,15 @@ class AuthServiceTest {
     void teacherWithValidInvitationCodeIsAccepted() {
         when(userRepository.existsByEmail("t@study.test")).thenReturn(false);
 
-        AuthResponse response = service.register(request(
-                "T", "t@study.test", "password123", "TEACHER", "TEST-CODE"));
+        RegisterRequest registrationRequest = request(
+                "T", "t@study.test", "password123", "TEACHER", "TEST-CODE");
+        RegistrationResponse response = service.register(registrationRequest);
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
         assertThat(captor.getValue().getRole()).isEqualTo(Role.TEACHER);
-        assertThat(response.getToken()).isEqualTo("jwt-token");
+        assertThat(response.isRequiresVerification()).isTrue();
+        assertThat(response.getEmail()).isEqualTo(registrationRequest.getEmail());
     }
 
     // ------------------------------------------------------------------

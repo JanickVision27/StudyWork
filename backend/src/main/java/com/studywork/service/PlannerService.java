@@ -66,6 +66,7 @@ public class PlannerService {
         User student = student(email);
         Set<UUID> activeClassrooms = memberships.findByStudentId(student.getId()).stream()
                 .filter(m -> m.getStatus() == ClassMemberStatus.ACTIVE)
+                .filter(m -> m.getClassroom() != null && m.getClassroom().isActive())
                 .map(m -> m.getClassroom().getId()).collect(java.util.stream.Collectors.toSet());
         return assignments.findByClassroomIdInAndStatus(new ArrayList<>(activeClassrooms), AssignmentStatus.PUBLISHED)
                 .stream().map(PlannerAssignmentResponse::from).toList();
@@ -129,6 +130,7 @@ public class PlannerService {
     @Transactional
     public StudyPlanResponse approve(String email, PlannerDraft draft) {
         User student = student(email);
+        if (draft == null) throw new BadRequestException("Draft plan is invalid");
         validateWindow(draft.getStartDate(), draft.getEndDate(), draft.getAvailableHoursPerDay());
         validateDraft(draft);
         Assignment assignment = draft.getAssignmentId() == null ? null : publishedAssignment(student, draft.getAssignmentId());
@@ -151,6 +153,35 @@ public class PlannerService {
         }
         plan.setItems(savedItems);
         return StudyPlanResponse.from(plan, savedItems);
+    }
+
+    @Transactional
+    public void deletePlan(String email, UUID planId) {
+        User owner = student(email);
+        StudyPlan plan = plans.findById(planId).orElseThrow(() -> new ResourceNotFoundException("Study plan not found"));
+        if (plan.getStudent() == null || !owner.getId().equals(plan.getStudent().getId()))
+            throw new ResourceNotFoundException("Study plan not found");
+        List<StudyPlanItem> items = planItems.findByStudyPlanId(planId);
+        List<StudyTask> removableTasks = new ArrayList<>();
+        for (StudyPlanItem item : items) {
+            StudyTask task = item.getStudyTask();
+            if (task != null && task.getStatus() != StudyTaskStatus.COMPLETED
+                    && !planItems.existsForAnotherPlan(task.getId(), planId)) removableTasks.add(task);
+        }
+        planItems.deleteAll(items);
+        planItems.flush();
+        removableTasks.forEach(tasks::delete);
+        plans.delete(plan);
+    }
+
+    @Transactional(readOnly = true)
+    public PlannerDraft validateDraft(String email, PlannerDraft draft) {
+        User owner = student(email);
+        if (draft == null) throw new BadRequestException("Draft plan is invalid");
+        validateWindow(draft.getStartDate(), draft.getEndDate(), draft.getAvailableHoursPerDay());
+        validateDraft(draft);
+        if (draft.getAssignmentId() != null) publishedAssignment(owner, draft.getAssignmentId());
+        return draft;
     }
 
     private void validateDraft(PlannerDraft draft) {
