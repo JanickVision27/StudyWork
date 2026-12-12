@@ -12,6 +12,13 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
  * proxy, only the `@/` alias, jsdom and the jest-dom matchers.
  */
 export default defineConfig({
+  // The app uses the relative `/api/v1` path in the browser so Vite can proxy
+  // it. Tests use MSW's absolute localhost origin for Axios' fetch adapter.
+  define: {
+    'import.meta.env.VITE_API_BASE_URL': JSON.stringify(
+      'http://localhost:8080/api/v1',
+    ),
+  },
   resolve: {
     alias: {
       '@': path.resolve(dirname, 'src'),

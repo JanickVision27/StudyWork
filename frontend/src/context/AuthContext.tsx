@@ -7,6 +7,7 @@ import {
   readSession,
 } from '@/services/api'
 import { authService } from '@/services/authService'
+import type { AuthOptions } from '@/services/authService'
 import type {
   LoginRequest,
   RegisterRequest,
@@ -46,7 +47,7 @@ export interface AuthContextValue {
   status: AuthStatus
   /** True when the session was ended by a 401 (shows the expiry notice). */
   sessionExpired: boolean
-  login: (payload: LoginRequest) => Promise<UserResponse>
+  login: (payload: LoginRequest, options?: AuthOptions) => Promise<UserResponse>
   register: (payload: RegisterRequest) => Promise<UserResponse>
   updateProfile: (payload: UpdateProfileRequest) => Promise<UserResponse>
   refreshUser: () => Promise<UserResponse | null>
@@ -132,8 +133,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearAuthState, navigate, status])
 
   const login = useCallback(
-    async (payload: LoginRequest): Promise<UserResponse> => {
-      const auth = await authService.login(payload)
+    async (
+      payload: LoginRequest,
+      options?: AuthOptions,
+    ): Promise<UserResponse> => {
+      const auth = await authService.login(payload, options)
       applySession(auth.user)
       return auth.user
     },

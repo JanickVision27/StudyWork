@@ -7,7 +7,7 @@ import type { UserResponse } from '@/types/auth'
  * Central Axios layer — the ONLY place that talks to the backend.
  *
  * Configuration (see `docs/api-integration.md` §1–§4):
- *  - base URL comes from `VITE_API_BASE_URL` (default `http://localhost:8080/api/v1`)
+ *  - base URL comes from `VITE_API_BASE_URL` (default `/api/v1`, proxied by Vite)
  *  - request interceptor attaches `Authorization: Bearer <token>`
  *  - response interceptor unwraps failures into `ApiError` (status + message)
  *  - a 401 clears the stored session and notifies `AuthContext`
@@ -30,7 +30,7 @@ export const API_BASE_URL: string =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(
     /\/+$/,
     '',
-  ) || 'http://localhost:8080/api/v1'
+  ) || '/api/v1'
 
 /** Normalised API error carrying the HTTP status and envelope errors. */
 export class ApiError extends Error {
@@ -104,6 +104,10 @@ export function clearSession(): void {
 
 /** Attach the bearer token when a session exists. */
 function attachToken(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
+  // Credential endpoints are public; do not send an old bearer token with a
+  // fresh login or registration request.
+  if (isCredentialRequest(config)) return config
+
   const session = readSession()
   if (session?.token) {
     config.headers.Authorization = `Bearer ${session.token}`

@@ -73,7 +73,7 @@ export default function Login() {
       const user = await login({
         email: values.email.trim(),
         password: values.password,
-      })
+      }, { remember: values.remember })
       dismissSessionExpired()
 
       const state = location.state as LocationState | null

@@ -28,6 +28,7 @@ import { assignmentService } from '@/services/assignmentService'
 import { classroomService } from '@/services/classroomService'
 import { feedbackService } from '@/services/feedbackService'
 import { submissionService } from '@/services/submissionService'
+import { isNotFound } from '@/services/api'
 import { formatDateTime, formatDate, formatRelative, isPast } from '@/utils/dates'
 import { cn } from '@/utils/cn'
 
@@ -71,6 +72,9 @@ export default function AssignmentDetails() {
     queryKey: ['submissions', 'mine', assignmentId],
     queryFn: () => submissionService.getMine(assignmentId),
     enabled: Boolean(assignmentId),
+    // A missing submission is a normal state; the service translates 404 to
+    // null, and this guard prevents retries if another path surfaces it.
+    retry: (failureCount, error) => !isNotFound(error) && failureCount < 2,
   })
   const submission = submissionQuery.data ?? null
 

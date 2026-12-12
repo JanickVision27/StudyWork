@@ -26,8 +26,11 @@ export function registerErrorMessage(error: unknown): string {
   const status = getStatus(error)
   const message = getErrorMessage(error)
   if (status === 409) return 'Email already registered'
-  if (status === 400 && /invitation/i.test(message)) {
+  if ((status === 400 || status === 403) && /invitation/i.test(message)) {
     return 'Invalid invitation code'
   }
+  // The backend currently reports an invalid teacher code as 400; retain a
+  // useful message if a deployment maps the same failure to 403.
+  if (status === 403) return 'Teacher registration was forbidden. Check the invitation code.'
   return message
 }

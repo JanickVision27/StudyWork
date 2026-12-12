@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { BookOpen, Hash, Users } from 'lucide-react'
 import Badge from '@/components/common/Badge'
 import Card from '@/components/common/Card'
@@ -47,6 +47,20 @@ export default function ClassroomCard({
 }: ClassroomCardProps) {
   const isCompact = variant === 'compact'
   const canSeeCode = viewerRole === 'TEACHER' && classroom.joinCode
+
+  const handleCardClick = (event: MouseEvent<HTMLDivElement>) => {
+    // Let nested action controls (copy, edit, etc.) handle their own clicks.
+    if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"]') !== event.currentTarget) return
+    onClick?.()
+  }
+
+  const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onClick?.()
+    }
+  }
 
   const body = (
     <>
@@ -101,9 +115,11 @@ export default function ClassroomCard({
 
   if (onClick) {
     return (
-      <button
-        type="button"
-        onClick={onClick}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={handleCardClick}
+        onKeyDown={handleCardKeyDown}
         className={cn(
           'block w-full rounded-xl border border-slate-200 bg-white p-5 text-left shadow-card',
           'transition-shadow hover:-translate-y-0.5 hover:shadow-md hover:ring-1 hover:ring-primary-100',
@@ -112,7 +128,7 @@ export default function ClassroomCard({
         )}
       >
         {body}
-      </button>
+      </div>
     )
   }
 

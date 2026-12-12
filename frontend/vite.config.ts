@@ -19,6 +19,13 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
+        // The browser talks same-origin to Vite; avoid forwarding a 5173/5174
+        // Origin that the backend's direct-browser CORS allowlist rejects.
+        configure(proxy) {
+          proxy.on('proxyReq', (proxyReq) => {
+            proxyReq.removeHeader('origin')
+          })
+        },
       },
     },
   },
