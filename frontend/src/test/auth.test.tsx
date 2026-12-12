@@ -150,3 +150,39 @@ describe('route guards', () => {
     expect(screen.queryByRole('link', { name: /study tasks/i })).toBeNull()
   })
 })
+
+describe('forgot password flow', () => {
+  it('offers a "Forgot Password?" link on the login page', async () => {
+    renderApp('/login')
+
+    expect(
+      await screen.findByRole('link', { name: /forgot password/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('walks email → reset code → new password → back to log in', async () => {
+    const user = userEvent.setup()
+    renderApp('/forgot-password')
+
+    // Step 1 — request the Brevo OTP (page is code-split → await the label).
+    await user.type(await screen.findByLabelText(/^email/i), student.email)
+    await user.click(await screen.findByRole('button', { name: /send reset code/i }))
+
+    // Step 2 — OTP + new password + confirmation.
+    expect(
+      await screen.findByLabelText(/6-digit reset code/i),
+    ).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/6-digit reset code/i), '123456')
+    await user.type(screen.getByLabelText(/^new password/i), 'brandNewPass1')
+    await user.type(
+      screen.getByLabelText(/^confirm password/i),
+      'brandNewPass1',
+    )
+    await user.click(screen.getByRole('button', { name: /reset password/i }))
+
+    // Success → navigates back to the login screen.
+    expect(
+      await screen.findByRole('heading', { name: /welcome back/i }),
+    ).toBeInTheDocument()
+  })
+})

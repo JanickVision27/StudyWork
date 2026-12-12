@@ -59,17 +59,23 @@ public class SubmissionService {
     private final AssignmentRepository assignmentRepository;
     private final ClassMemberRepository classMemberRepository;
     private final UserRepository userRepository;
+    private final EmailService emailService;
+    private final NotificationService notificationService;
 
     public SubmissionService(SubmissionRepository submissionRepository,
                              SubmissionAttemptRepository attemptRepository,
                              AssignmentRepository assignmentRepository,
                              ClassMemberRepository classMemberRepository,
-                             UserRepository userRepository) {
+                             UserRepository userRepository,
+                             EmailService emailService,
+                             NotificationService notificationService) {
         this.submissionRepository = submissionRepository;
         this.attemptRepository = attemptRepository;
         this.assignmentRepository = assignmentRepository;
         this.classMemberRepository = classMemberRepository;
         this.userRepository = userRepository;
+        this.emailService = emailService;
+        this.notificationService = notificationService;
     }
 
     // ------------------------------------------------------------------
@@ -149,6 +155,26 @@ public class SubmissionService {
         attempt.setFileName(uploadedFileName);
         attempt.setFileSize(uploadedFileSize);
         attemptRepository.save(attempt);
+
+        // --- Side effects (never fail the submission transaction) ---
+        // 1. In-app alert for the classroom teacher (bell dropdown).
+        notificationService.notifyTeacherNewSubmission(student, assignment);
+        // 2. Brevo submission receipt for the student (@Async + try-catch).
+        try {
+            emailService.sendSubmissionConfirmationEmail(
+                    student.getEmail(),
+                    student.getFullName(),
+                    assignment.getTitle(),
+                    assignment.getClassroom() != null
+                            ? assignment.getClassroom().getClassName() : "",
+                    submittedAt.format(java.time.format.DateTimeFormatter
+                            .ofPattern("dd MMM yyyy, hh:mm a",
+                                    java.util.Locale.ENGLISH)),
+                    uploadedFileName);
+        } catch (RuntimeException ex) {
+            org.slf4j.LoggerFactory.getLogger(SubmissionService.class)
+                    .warn("Submission confirmation email failed: {}", ex.getMessage());
+        }
 
         return toResponse(submission);
     }

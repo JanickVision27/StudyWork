@@ -42,6 +42,32 @@ export const authService = {
     await api.post('/auth/resend-otp', { email })
   },
 
+  /**
+   * POST /auth/forgot-password — emails a 6-digit reset code.
+   * The backend answers 404 ("No account found with this email") for an
+   * unknown address; a known one returns `{ message }`.
+   */
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    const { data } = await api.post<{ message: string }>(
+      '/auth/forgot-password',
+      { email },
+    )
+    return data
+  },
+
+  /** POST /auth/reset-password — OTP + new password → success message. */
+  async resetPassword(payload: {
+    email: string
+    otp: string
+    newPassword: string
+  }): Promise<{ message: string }> {
+    const { data } = await api.post<{ message: string }>(
+      '/auth/reset-password',
+      payload,
+    )
+    return data
+  },
+
   /** POST /auth/login → stores the session. */
   async login(
     payload: LoginRequest,

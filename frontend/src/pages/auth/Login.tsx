@@ -163,6 +163,15 @@ export default function Login() {
               {...register('password')}
             />
 
+            <div className="-mt-2 text-right">
+              <Link
+                to="/forgot-password"
+                className="text-sm font-medium text-primary-600 hover:underline"
+              >
+                Forgot Password?
+              </Link>
+            </div>
+
             <div className="flex items-center justify-between">
               <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
                 <input

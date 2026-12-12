@@ -7,10 +7,11 @@ import { cn } from '@/utils/cn'
  *
  * Props / variants
  * ----------------
- * variant : 'primary'   (indigo-600, white text) — default
- *           'secondary' (white, slate border)    — neutral actions
- *           'danger'    (red-600)                — destructive actions
- *           'ghost'     (transparent)            — low-emphasis actions
+ * variant : 'primary'       (indigo-600, white text) — default
+ *           'secondary'     (white, slate border)    — neutral actions
+ *           'danger'        (red-600)                — destructive actions
+ *           'danger-outline'(white, red border)      — prominent destructive
+ *           'ghost'         (transparent)            — low-emphasis actions
  * size    : 'sm' | 'md' (default) | 'lg'
  * loading : shows a spinner, sets `aria-busy` and blocks clicks
  * disabled: native `disabled` (also implied while `loading`)
@@ -18,7 +19,12 @@ import { cn } from '@/utils/cn'
  *
  * All other props are forwarded to the native <button>.
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost'
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'danger'
+  | 'danger-outline'
+  | 'ghost'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -35,7 +41,9 @@ const variantClasses: Record<ButtonVariant, string> = {
   secondary:
     'border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 active:bg-slate-100',
   danger:
-    'bg-danger-600 text-white shadow-sm hover:bg-danger-700 active:bg-danger-800',
+    'bg-danger-600 text-white shadow-sm hover:bg-danger-700 active:bg-danger-700',
+  'danger-outline':
+    'border border-danger-500 bg-white text-danger-600 shadow-sm hover:bg-danger-50 active:bg-danger-100',
   ghost:
     'text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200',
 }

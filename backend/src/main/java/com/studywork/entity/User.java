@@ -64,6 +64,16 @@ public class User {
     @JsonIgnore
     private LocalDateTime otpExpiryTime;
 
+    /** 6-digit password-reset code (Brevo OTP); cleared after a successful reset. */
+    @Column(name = "password_reset_otp", length = 6)
+    @JsonIgnore
+    private String passwordResetOtp;
+
+    /** Expiry of {@link #passwordResetOtp} (10 minutes from issue). */
+    @Column(name = "password_reset_expiry")
+    @JsonIgnore
+    private LocalDateTime passwordResetExpiry;
+
     @Column(name = "profile_image_url", length = 500)
     private String profileImageUrl;
 
@@ -200,6 +210,10 @@ public class User {
     public void setVerificationOtp(String verificationOtp) { this.verificationOtp = verificationOtp; }
     public LocalDateTime getOtpExpiryTime() { return otpExpiryTime; }
     public void setOtpExpiryTime(LocalDateTime otpExpiryTime) { this.otpExpiryTime = otpExpiryTime; }
+    public String getPasswordResetOtp() { return passwordResetOtp; }
+    public void setPasswordResetOtp(String passwordResetOtp) { this.passwordResetOtp = passwordResetOtp; }
+    public LocalDateTime getPasswordResetExpiry() { return passwordResetExpiry; }
+    public void setPasswordResetExpiry(LocalDateTime passwordResetExpiry) { this.passwordResetExpiry = passwordResetExpiry; }
     public String getProfileImageUrl() { return profileImageUrl; }
     public void setProfileImageUrl(String profileImageUrl) { this.profileImageUrl = profileImageUrl; }
     public int getReminderPreferenceDays() { return reminderPreferenceDays; }

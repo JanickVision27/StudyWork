@@ -14,6 +14,7 @@ import com.studywork.dto.request.ReviseStudyPlanRequest;
 import com.studywork.dto.request.SaveBreakdownTasksRequest;
 import com.studywork.dto.response.StudyPlanResponse;
 import com.studywork.dto.response.StudyTaskResponse;
+import com.studywork.dto.response.TaskGuideResponse;
 import com.studywork.entity.Assignment;
 import com.studywork.entity.Classroom;
 import com.studywork.entity.StudyPlan;
@@ -25,10 +26,12 @@ import com.studywork.enums.ClassMemberStatus;
 import com.studywork.enums.Role;
 import com.studywork.enums.StudyPlanStatus;
 import com.studywork.enums.StudyTaskStatus;
+import com.studywork.exception.AiServiceException;
 import com.studywork.exception.BadRequestException;
 import com.studywork.exception.BusinessRuleException;
 import com.studywork.exception.ForbiddenException;
 import com.studywork.exception.ResourceNotFoundException;
+import org.springframework.http.HttpStatus;
 import com.studywork.repository.AssignmentRepository;
 import com.studywork.repository.ClassMemberRepository;
 import com.studywork.repository.StudyPlanItemRepository;
@@ -283,6 +286,43 @@ public class AiService {
                 .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
                 .map(this::toPlanResponse)
                 .toList();
+    }
+
+    // ------------------------------------------------------------------
+    // "How to do this task" — planner subtask guide (Gemini)
+    // ------------------------------------------------------------------
+
+    /**
+     * POST /api/v1/ai/study-tasks/{taskId}/guide — owning student only
+     * (foreign tasks → 404). Returns a numbered step-by-step guide generated
+     * by Gemini for exactly that subtask; plain text, never JSON.
+     */
+    @Transactional(readOnly = true)
+    public TaskGuideResponse taskGuide(String email, UUID taskId) {
+        User student = requireStudent(email);
+        StudyTask task = studyTaskRepository.findById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Study task not found: " + taskId));
+        if (task.getStudent() == null
+                || !student.getId().equals(task.getStudent().getId())) {
+            // Other students' tasks are not discoverable.
+            throw new ResourceNotFoundException("Study task not found: " + taskId);
+        }
+
+        String raw = geminiClient.generateContent(
+                promptService.systemPrompt(),
+                promptService.taskGuidePrompt(task),
+                false);
+        if (raw == null || raw.isBlank()) {
+            throw new AiServiceException(
+                    "The AI returned an empty guide. Please try again.",
+                    HttpStatus.BAD_GATEWAY);
+        }
+        String guide = raw.strip();
+        if (guide.length() > 4000) {
+            guide = guide.substring(0, 4000) + "…";
+        }
+        return new TaskGuideResponse(taskId, guide);
     }
 
     // ------------------------------------------------------------------

@@ -178,6 +178,58 @@ export const handlers = [
   http.post(`${BASE}/auth/register`, () =>
     ok({ token: 'jwt-token', tokenType: 'Bearer', expiresIn: 3600, user: student }),
   ),
+
+  http.post(`${BASE}/auth/forgot-password`, () =>
+    ok({ message: 'Password reset code sent to your email.' }),
+  ),
+
+  http.post(`${BASE}/auth/reset-password`, () =>
+    ok({
+      message:
+        'Password has been successfully reset. Please log in with your new password.',
+    }),
+  ),
+
+  http.get(`${BASE}/notifications`, () => ok([])),
+
+  http.get(`${BASE}/notifications/unread-count`, () =>
+    ok({ unreadCount: 0 }),
+  ),
+
+  http.patch(`${BASE}/notifications/read-all`, () => ok(null)),
+
+  http.patch(`${BASE}/notifications/:id/read`, () => ok(null)),
+
+  http.post(`${BASE}/ai/study-tasks/:id/guide`, () =>
+    ok({
+      taskId: 't-1',
+      guide: '1. Open your notes from the last lecture.\n2. Rewrite the key ideas in your own words.',
+    }),
+  ),
+
+  http.get(`${BASE}/study-plans/assignments`, () => ok([])),
+
+  http.post(`${BASE}/study-plans/generate`, () =>
+    ok({
+      assignmentId: null,
+      assignmentTitle: 'General Study Plan',
+      startDate: '2030-05-01',
+      endDate: '2030-05-07',
+      availableHoursPerDay: 2,
+      days: [],
+    }),
+  ),
+
+  http.post(`${BASE}/study-plans/approve`, () =>
+    ok({
+      id: 'sp-1',
+      startDate: '2030-05-01',
+      endDate: '2030-05-07',
+      availableHoursPerDay: 2,
+      status: 'APPROVED',
+      items: [],
+    }),
+  ),
 ]
 
 /** `StudyTaskResponse` — one row of `GET /study-tasks`. */

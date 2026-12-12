@@ -61,6 +61,10 @@ class SubmissionServiceTest {
     private ClassMemberRepository classMemberRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private EmailService emailService;
+    @Mock
+    private NotificationService notificationService;
 
     private SubmissionService service;
 
@@ -74,7 +78,8 @@ class SubmissionServiceTest {
     @BeforeEach
     void setUp() {
         service = new SubmissionService(submissionRepository, attemptRepository,
-                assignmentRepository, classMemberRepository, userRepository);
+                assignmentRepository, classMemberRepository, userRepository,
+                emailService, notificationService);
 
         studentA = user("a@study.test", Role.STUDENT);
         studentB = user("b@study.test", Role.STUDENT);

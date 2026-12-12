@@ -159,4 +159,17 @@ public class AiController {
                 aiService.listStudyPlans(principal.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Study plans retrieved", data));
     }
+
+    // ---------- "How to do this task" (planner accordion) ----------
+
+    @Operation(summary = "AI: step-by-step guide for one study subtask",
+            description = "Owning STUDENT only (foreign tasks → 404); plain-text numbered steps.")
+    @PostMapping("/study-tasks/{taskId}/guide")
+    public ResponseEntity<ApiResponse<com.studywork.dto.response.TaskGuideResponse>> taskGuide(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID taskId) {
+        com.studywork.dto.response.TaskGuideResponse data =
+                aiService.taskGuide(principal.getUsername(), taskId);
+        return ResponseEntity.ok(ApiResponse.success("Task guide generated", data));
+    }
 }

@@ -79,6 +79,22 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("New OTP sent successfully.", "New OTP sent successfully."));
     }
 
+    @Operation(summary = "Forgot password — email a 6-digit reset code", description = "Public. Unknown email → 404; known email → OTP valid 10 minutes.")
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<java.util.Map<String, String>>> forgotPassword(
+            @Valid @RequestBody com.studywork.dto.request.ForgotPasswordRequest request) {
+        java.util.Map<String, String> data = authService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponse.success(data.get("message"), data));
+    }
+
+    @Operation(summary = "Reset password with the emailed OTP", description = "Public. Validates the 6-digit code + 10-minute expiry, then sets the new BCrypt-hashed password.")
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<java.util.Map<String, String>>> resetPassword(
+            @Valid @RequestBody com.studywork.dto.request.ResetPasswordRequest request) {
+        java.util.Map<String, String> data = authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.success(data.get("message"), data));
+    }
+
     @Operation(summary = "Log in with email and password", description = "Public. Returns a JWT valid for app.jwt.expiration ms.")
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(

@@ -185,6 +185,70 @@ public class AuthService {
         user.setOtpExpiryTime(LocalDateTime.now().plusMinutes(10));
     }
 
+    /**
+     * POST /api/v1/auth/forgot-password — issues a 6-digit reset OTP.
+     *
+     * <p>Unknown address → 404 with the friendly message "No account found
+     * with this email" (spec requirement). Known address → OTP + 10-minute
+     * expiry saved on the user and the Brevo reset email sent asynchronously;
+     * the response is always the same success message so the endpoint stays
+     * fast.</p>
+     */
+    @Transactional
+    public java.util.Map<String, String> forgotPassword(
+            com.studywork.dto.request.ForgotPasswordRequest request) {
+        String email = request.getEmail() == null ? ""
+                : request.getEmail().trim().toLowerCase();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No account found with this email"));
+
+        user.setPasswordResetOtp(Integer.toString(
+                100000 + SECURE_RANDOM.nextInt(900000)));
+        user.setPasswordResetExpiry(LocalDateTime.now().plusMinutes(10));
+        userRepository.save(user);
+        emailService.sendPasswordResetOtpEmail(
+                user.getEmail(), user.getFullName(), user.getPasswordResetOtp());
+        return java.util.Map.of("message",
+                "Password reset code sent to your email.");
+    }
+
+    /**
+     * POST /api/v1/auth/reset-password — verifies the OTP, then re-hashes
+     * the new password with the BCrypt {@code PasswordEncoder} and clears the
+     * reset fields. Invalid/expired code → 400 "Invalid or expired reset code".
+     */
+    @Transactional
+    public java.util.Map<String, String> resetPassword(
+            com.studywork.dto.request.ResetPasswordRequest request) {
+        String email = request.getEmail() == null ? ""
+                : request.getEmail().trim().toLowerCase();
+        String otp = request.getOtp() == null ? "" : request.getOtp().trim();
+        if (request.getNewPassword() == null || request.getNewPassword().length() < 8
+                || request.getNewPassword().length() > 72) {
+            throw new BadRequestException("Password must be 8 to 72 characters");
+        }
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException(
+                        "Invalid or expired reset code"));
+        boolean otpMatches = user.getPasswordResetOtp() != null
+                && user.getPasswordResetOtp().equals(otp);
+        boolean notExpired = user.getPasswordResetExpiry() != null
+                && LocalDateTime.now().isBefore(user.getPasswordResetExpiry());
+        if (!otpMatches || !notExpired) {
+            throw new BadRequestException("Invalid or expired reset code");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setPasswordResetOtp(null);
+        user.setPasswordResetExpiry(null);
+        userRepository.save(user);
+        log.info("Password reset completed for user {}", user.getId());
+        return java.util.Map.of("message",
+                "Password has been successfully reset. Please log in with your new password.");
+    }
+
     /** GET /api/v1/auth/me — resolves the principal from the token. */
     @Transactional(readOnly = true)
     public UserResponse getMe(String email) {

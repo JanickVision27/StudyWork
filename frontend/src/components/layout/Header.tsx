@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, LogOut, Menu, User as UserIcon } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Badge from '@/components/common/Badge'
+import NotificationBell from '@/components/layout/NotificationBell'
 import { useAuth } from '@/context/AuthContext'
 import { useLayout } from '@/context/LayoutContext'
 import { navForRole, resolveCrumbs } from './navigation'
@@ -133,8 +134,9 @@ export default function Header({ onMenuClick }: HeaderProps) {
           </nav>
         </div>
 
-        {/* Right: identity + dropdown */}
+        {/* Right: notifications + identity + dropdown */}
         <div className="flex shrink-0 items-center gap-3">
+          <NotificationBell />
           <div className="hidden text-right sm:block">
             <p className="max-w-[14rem] truncate text-sm font-medium leading-4 text-slate-900">
               {user?.name}
