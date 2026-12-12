@@ -210,6 +210,40 @@ public class AiPromptService {
                 tasks.isEmpty() ? "(none)" : tasks);
     }
 
+    /**
+     * STEP: "How to do this task" — a step-by-step guide for one exact study
+     * subtask, shown in the planner's expandable task accordion. Plain-text
+     * (non-JSON) numbered instructions.
+     */
+    public String taskGuidePrompt(StudyTask task) {
+        String assignmentContext = task.getAssignment() != null
+                ? "\n- Related assignment: " + task.getAssignment().getTitle()
+                + (task.getAssignment().getInstructions() != null
+                        ? "\n- Assignment instructions: " + task.getAssignment().getInstructions()
+                        : "")
+                : "\n- Related assignment: (general study task)";
+        return """
+                Give the student a step-by-step guide for completing exactly ONE study subtask.
+
+                Rules: Base the guide only on the task data below. Keep it practical and
+                beginner-friendly: 4 to 8 numbered steps, each one concrete action.
+                Plain text only — no JSON, no markdown headings, no preamble.
+
+                Task data (from the database):
+                - Title: %s
+                - Description: %s
+                - Priority: %s
+                - Estimated time: %s hours%s
+
+                Respond with the numbered steps only, for example:
+                1. First concrete action.
+                2. Next concrete action.
+                """.formatted(nz(task.getTitle()), nz(task.getDescription()),
+                nz(task.getPriority() == null ? null : task.getPriority().name()),
+                task.getEstimatedHours() == null ? "(not set)" : task.getEstimatedHours(),
+                assignmentContext);
+    }
+
     /** Compact, privacy-safe description of an assignment for deadline lists. */
     public static String deadlineLine(UUID assignmentId, String title,
                                       LocalDateTime dueDate) {

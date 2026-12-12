@@ -16,14 +16,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>With {@code spring.jpa.hibernate.ddl-auto=validate} (test profile), the
  * Spring context only starts if every mapped entity matches the schema built
- * by the Flyway migrations (V1–V16) on H2 in PostgreSQL mode. A mismatch
+ * by the Flyway migrations (V1–V18) on H2 in PostgreSQL mode. A mismatch
  * fails context startup with Hibernate's validator message — that is the
  * gate: {@code mvn test} must pass.</p>
  *
  * <p>This class additionally reports the exact schema status:</p>
  * <ul>
  *   <li>every row of {@code flyway_schema_history} must be {@code success = true},</li>
- *   <li>all 11 tables from the migrations must exist in
+ *   <li>all 12 tables from the migrations must exist in
  *       {@code information_schema.tables}.</li>
  * </ul>
  */
@@ -34,13 +34,14 @@ class SchemaValidationTest {
     private static final List<String> EXPECTED_TABLES = List.of(
             "users", "classrooms", "class_members", "assignments",
             "assignment_attachments", "submissions", "submission_attempts",
-            "feedback", "study_tasks", "study_plans", "study_plan_items");
+            "feedback", "study_tasks", "study_plans", "study_plan_items",
+            "notifications");
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     /**
-     * Flyway status: all 16 migrations (V1–V16) applied successfully.
+     * Flyway status: all 18 migrations (V1–V18) applied successfully.
      * Prints the exact history so the report can quote it.
      */
     @Test
@@ -52,12 +53,12 @@ class SchemaValidationTest {
         history.forEach(row -> System.out.printf("  V%s  %-40s success=%s%n",
                 row.get("version"), row.get("description"), row.get("success")));
 
-        // 16 versioned migrations (V1–V16); the unversioned baseline row
+        // 18 versioned migrations (V1–V18); the unversioned baseline row
         // ("<< Flyway Schema History table created >>") is excluded.
         List<Map<String, Object>> migrations = history.stream()
                 .filter(row -> row.get("version") != null)
                 .toList();
-        assertThat(migrations).hasSize(16);
+        assertThat(migrations).hasSize(18);
         assertThat(history)
                 .as("Every Flyway migration must be applied successfully")
                 .allSatisfy(row -> assertThat(row.get("success"))
@@ -66,7 +67,7 @@ class SchemaValidationTest {
     }
 
     /**
-     * Schema status: all 11 domain tables exist in information_schema.
+     * Schema status: all 12 domain tables exist in information_schema.
      * Prints the exact list for the report.
      */
     @Test
@@ -81,7 +82,7 @@ class SchemaValidationTest {
         existing.forEach(name -> System.out.println("  " + name));
 
         assertThat(existing)
-                .as("All tables created by V1–V16 must exist")
+                .as("All tables created by V1–V18 must exist")
                 .containsAll(EXPECTED_TABLES);
     }
 

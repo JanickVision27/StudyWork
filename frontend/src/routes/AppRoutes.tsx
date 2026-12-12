@@ -16,6 +16,7 @@ const Home = lazy(() => import("@/pages/shared/Home"));
 const Login = lazy(() => import("@/pages/auth/Login"));
 const Register = lazy(() => import("@/pages/auth/Register"));
 const VerifyOtp = lazy(() => import("@/pages/auth/VerifyOtp"));
+const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
 const Profile = lazy(() => import("@/pages/shared/Profile"));
 const AssignmentDetails = lazy(
   () => import("@/pages/student/AssignmentDetails"),
@@ -72,6 +73,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
 
         {/* Authenticated shell — one layout wraps both role groups. */}
         <Route

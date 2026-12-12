@@ -28,7 +28,15 @@ export const plannerService = {
     const { data } = await api.get<CalendarEvent[]>('/calendar/events', { params: { startDate, endDate } })
     return data
   },
+  /** PATCH /study-tasks/{id}/toggle — flips TODO↔COMPLETED (spec path). */
   async toggleComplete(id: string): Promise<void> {
-    await api.patch(`/study-tasks/${id}/toggle-complete`)
+    await api.patch(`/study-tasks/${id}/toggle`)
+  },
+  /** POST /ai/study-tasks/{taskId}/guide — Gemini "how to do this task". */
+  async taskGuide(taskId: string): Promise<{ taskId: string; guide: string }> {
+    const { data } = await aiApi.post<{ taskId: string; guide: string }>(
+      `/ai/study-tasks/${taskId}/guide`,
+    )
+    return data
   },
 }

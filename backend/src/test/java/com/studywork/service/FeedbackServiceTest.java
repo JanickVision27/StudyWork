@@ -57,6 +57,8 @@ class FeedbackServiceTest {
     private ClassroomRepository classroomRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private EmailService emailService;
 
     private FeedbackService service;
 
@@ -68,7 +70,8 @@ class FeedbackServiceTest {
     @BeforeEach
     void setUp() {
         service = new FeedbackService(feedbackRepository, submissionRepository,
-                assignmentRepository, classroomRepository, userRepository);
+                assignmentRepository, classroomRepository, userRepository,
+                emailService);
 
         teacherOwner = user("owner@study.test", Role.TEACHER);
         teacherOther = user("other@study.test", Role.TEACHER);

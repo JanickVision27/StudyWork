@@ -34,7 +34,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             new AntPathRequestMatcher("/api/v1/auth/register"),
             new AntPathRequestMatcher("/api/v1/auth/login"),
             new AntPathRequestMatcher("/api/v1/auth/verify-otp"),
-            new AntPathRequestMatcher("/api/v1/auth/resend-otp"));
+            new AntPathRequestMatcher("/api/v1/auth/resend-otp"),
+            new AntPathRequestMatcher("/api/v1/auth/forgot-password"),
+            new AntPathRequestMatcher("/api/v1/auth/reset-password"));
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;

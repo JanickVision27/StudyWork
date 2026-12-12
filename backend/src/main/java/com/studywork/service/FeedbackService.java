@@ -56,17 +56,20 @@ public class FeedbackService {
     private final AssignmentRepository assignmentRepository;
     private final ClassroomRepository classroomRepository;
     private final UserRepository userRepository;
+    private final EmailService emailService;
 
     public FeedbackService(FeedbackRepository feedbackRepository,
                            SubmissionRepository submissionRepository,
                            AssignmentRepository assignmentRepository,
                            ClassroomRepository classroomRepository,
-                           UserRepository userRepository) {
+                           UserRepository userRepository,
+                           EmailService emailService) {
         this.feedbackRepository = feedbackRepository;
         this.submissionRepository = submissionRepository;
         this.assignmentRepository = assignmentRepository;
         this.classroomRepository = classroomRepository;
         this.userRepository = userRepository;
+        this.emailService = emailService;
     }
 
     // ------------------------------------------------------------------
@@ -108,7 +111,39 @@ public class FeedbackService {
         log.info("Graded submission {} with {}/{} marks by teacher {}",
                 submissionId, request.getMarksAwarded(),
                 assignment.getTotalMarks(), teacher.getEmail());
+
+        // Brevo "grade published" email to the student (@Async + try-catch so
+        // network issues can never roll back the grading transaction).
+        notifyStudentOfGrade(submission, assignment, request, saved);
+
         return FeedbackResponse.from(saved);
+    }
+
+    /** Fires the async grade-published email; failures are logged, never thrown. */
+    private void notifyStudentOfGrade(Submission submission, Assignment assignment,
+                                      CreateFeedbackRequest request, Feedback saved) {
+        try {
+            User student = submission.getStudent();
+            if (student == null || student.getEmail() == null) return;
+            int score = request.getMarksAwarded() == null ? 0
+                    : request.getMarksAwarded().setScale(0,
+                            java.math.RoundingMode.HALF_UP).intValue();
+            int maxScore = assignment.getTotalMarks() == null ? 0
+                    : assignment.getTotalMarks().setScale(0,
+                            java.math.RoundingMode.HALF_UP).intValue();
+            emailService.sendGradePublishedEmail(
+                    student.getEmail(),
+                    student.getFullName(),
+                    assignment.getTitle(),
+                    assignment.getClassroom() != null
+                            ? assignment.getClassroom().getClassName() : "",
+                    score,
+                    maxScore,
+                    saved.getComments());
+        } catch (RuntimeException ex) {
+            log.warn("Grade published email failed for submission {}: {}",
+                    submission.getId(), ex.getMessage());
+        }
     }
 
     /**

@@ -2,6 +2,7 @@ package com.studywork.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Async;
@@ -18,14 +19,24 @@ public class EmailService {
     private final String apiKey;
     private final String senderEmail;
     private final String senderName;
+    private final String frontendUrl;
 
+    @Autowired
     public EmailService(@Value("${brevo.api-key:}") String apiKey,
                         @Value("${brevo.sender-email:}") String senderEmail,
-                        @Value("${brevo.sender-name:StudyWork}") String senderName) {
+                        @Value("${brevo.sender-name:StudyWork}") String senderName,
+                        @Value("${app.frontend.url:http://localhost:5173}") String frontendUrl) {
         this.client = RestClient.builder().baseUrl("https://api.brevo.com/v3/smtp/email").build();
         this.apiKey = apiKey;
         this.senderEmail = senderEmail;
         this.senderName = senderName;
+        this.frontendUrl = frontendUrl == null || frontendUrl.isBlank()
+                ? "http://localhost:5173" : frontendUrl;
+    }
+
+    /** Convenience constructor (unit tests / legacy call sites). */
+    public EmailService(String apiKey, String senderEmail, String senderName) {
+        this(apiKey, senderEmail, senderName, "http://localhost:5173");
     }
 
     @Async
@@ -70,6 +81,122 @@ public class EmailService {
                 + ", this is a reminder that <b>" + escape(assignmentTitle) + "</b> in <b>"
                 + escape(classroomName) + "</b> is due " + escape(when) + " (" + escape(dueDate)
                 + ").</p><p>Open StudyWork to review the instructions and submit your work.</p>");
+    }
+
+    /**
+     * Password-reset OTP (forgot-password flow) — professional, secure HTML
+     * template with a styled 6-digit code that is valid for 10 minutes.
+     */
+    @Async
+    public void sendPasswordResetOtpEmail(String toEmail, String name, String otp) {
+        String spacedOtp = otp == null ? "" : String.join(" ", otp.split(""));
+        String html = shell(
+                "Reset Your Password",
+                """
+                <p style="margin:0 0 12px;font-size:16px">Hello, {{name}}</p>
+                <p style="margin:0 0 24px;color:#475569;font-size:15px;line-height:1.65">We received a request to reset the password for your StudyWork account. Use the secure code below to choose a new password:</p>
+                <div style="padding:23px 12px 18px;text-align:center;background:#ecfdf5;border:2px dashed #10b981;border-radius:12px">
+                <div style="font-family:'Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#065f46">{{otp}}</div>
+                <p style="margin:13px 0 0;color:#475569;font-size:12px">&#9201; Valid for 10 minutes. This code can only be used once.</p></div>
+                <div style="margin-top:22px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;color:#475569;font-size:13px;line-height:1.6">&#128274; For your security, never share this code with anyone. StudyWork staff will never ask for it.</div>
+                <div style="margin-top:14px;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;color:#991b1b;font-size:13px;line-height:1.6">If you did not request a password reset, you can safely ignore this email &mdash; your password stays unchanged.</div>
+                """,
+                "{{name}}", escape(name)).replace("{{otp}}", escape(spacedOtp));
+        send(toEmail, "Your StudyWork password reset code", html);
+    }
+
+    /**
+     * Student submission confirmation — sent right after a successful
+     * {@code POST /api/v1/submissions/...} so the student has a receipt.
+     */
+    @Async
+    public void sendSubmissionConfirmationEmail(String studentEmail, String studentName, String assignmentTitle,
+            String classroomName, String submissionTime, String fileName) {
+        String fileLine = fileName == null || fileName.isBlank()
+                ? "<p style=\"margin:8px 0 0;color:#475569;font-size:14px\">Submission: written response</p>"
+                : "<p style=\"margin:8px 0 0;color:#475569;font-size:14px\">File: <b>" + escape(fileName) + "</b></p>";
+        String html = shell(
+                "Submission Received",
+                """
+                <p style="margin:0 0 12px;font-size:16px">Hi {{name}},</p>
+                <div style="display:inline-block;margin:0 0 18px;padding:6px 14px;background:#ecfdf5;border-radius:999px;color:#047857;font-size:13px;font-weight:700">&#10003; SUBMISSION CONFIRMED</div>
+                <p style="margin:0 0 6px;color:#334155;font-size:15px;line-height:1.7">We received your submission for <b>{{assignment}}</b> in <b>{{classroom}}</b> on <b>{{time}}</b>. Your teacher has been notified.</p>
+                {{fileLine}}
+                <div style="margin-top:22px;padding:14px 16px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:10px;color:#4338ca;font-size:13px;line-height:1.6">&#128221; You can review or resubmit your work anytime before the deadline from the assignment page.</div>
+                """,
+                "{{name}}", escape(studentName))
+                .replace("{{assignment}}", escape(assignmentTitle))
+                .replace("{{classroom}}", escape(classroomName))
+                .replace("{{time}}", escape(submissionTime))
+                .replace("{{fileLine}}", fileLine);
+        send(toEmailSafe(studentEmail), "Submission received: " + assignmentTitle, html);
+    }
+
+    /**
+     * Grade published — highlighted score card plus teacher remarks and a
+     * button that opens the full evaluation in StudyWork.
+     */
+    @Async
+    public void sendGradePublishedEmail(String studentEmail, String studentName, String assignmentTitle,
+            String classroomName, int score, int maxScore, String feedback) {
+        int percent = maxScore > 0 ? (int) Math.round(score * 100.0 / maxScore) : 0;
+        String tone = percent >= 70 ? "#047857" : percent >= 40 ? "#b45309" : "#b91c1c";
+        String toneBg = percent >= 70 ? "#ecfdf5" : percent >= 40 ? "#fffbeb" : "#fef2f2";
+        String html = shell(
+                "Your Grade Is Ready",
+                """
+                <p style="margin:0 0 12px;font-size:16px">Hi {{name}},</p>
+                <p style="margin:0 0 20px;color:#334155;font-size:15px;line-height:1.7">Your teacher has published the grade for <b>{{assignment}}</b> in <b>{{classroom}}</b>.</p>
+                <div style="text-align:center;padding:26px 16px;background:{{toneBg}};border:1px solid #e2e8f0;border-radius:14px">
+                <div style="font-size:13px;font-weight:600;letter-spacing:1.5px;color:#64748b;text-transform:uppercase">Score</div>
+                <div style="font-family:'Courier New',monospace;font-size:40px;font-weight:700;color:{{tone}};margin-top:6px">{{score}} / {{max}}</div>
+                <div style="font-size:15px;font-weight:600;color:{{tone}};margin-top:4px">{{percent}}%</div>
+                </div>
+                <div style="margin-top:20px;padding:16px 18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
+                <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:6px">&#128172; Teacher remarks</div>
+                <div style="color:#475569;font-size:14px;line-height:1.7;white-space:pre-wrap">{{feedback}}</div>
+                </div>
+                <div style="margin-top:24px;text-align:center">
+                <a href="{{appUrl}}" style="display:inline-block;padding:12px 26px;background:#4f46e5;color:#ffffff;text-decoration:none;border-radius:10px;font-size:14px;font-weight:700">View Full Evaluation</a>
+                </div>
+                """,
+                "{{name}}", escape(studentName))
+                .replace("{{assignment}}", escape(assignmentTitle))
+                .replace("{{classroom}}", escape(classroomName))
+                .replace("{{score}}", String.valueOf(score))
+                .replace("{{max}}", String.valueOf(maxScore))
+                .replace("{{percent}}", String.valueOf(percent))
+                .replace("{{tone}}", tone)
+                .replace("{{toneBg}}", toneBg)
+                .replace("{{feedback}}", escape(feedback == null || feedback.isBlank() ? "No remarks were added." : feedback))
+                .replace("{{appUrl}}", escape(frontendUrl));
+        send(toEmailSafe(studentEmail), "Grade published: " + assignmentTitle, html);
+    }
+
+    /** Branded StudyWork shell (header + footer) around a body fragment. */
+    private String shell(String heading, String body, String... rawReplacements) {
+        String filled = body;
+        for (int i = 0; i + 1 < rawReplacements.length; i += 2) {
+            filled = filled.replace(rawReplacements[i], rawReplacements[i + 1]);
+        }
+        String html = """
+                <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+                <style>@media(max-width:600px){.container{width:100%!important}.pad{padding:24px!important}}</style>
+                </head><body style="margin:0;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;padding:32px 12px"><tr><td align="center">
+                <table role="presentation" class="container" width="560" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(15,23,42,.08)">
+                <tr><td style="padding:25px 32px;background:linear-gradient(120deg,#4f46e5,#3730a3);color:#fff;font-size:18px;font-weight:700">&#127891; StudyWork <span style="font-size:13px;font-weight:400;opacity:.9">Academic Platform</span></td></tr>
+                <tr><td class="pad" style="padding:36px 40px 28px"><h1 style="margin:0 0 18px;font-size:25px;line-height:1.25;color:#0f172a">HEADING</h1>
+                BODY
+                </td></tr><tr><td style="padding:20px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;color:#64748b;font-size:11px;line-height:1.7">
+                StudyWork Academic Assignment Platform &bull; TalentSprint<br>This is an automated security message. Please do not reply directly to this email.</td></tr>
+                </table></td></tr></table></body></html>
+                """;
+        return html.replace("HEADING", heading).replace("BODY", filled);
+    }
+
+    private String toEmailSafe(String email) {
+        return email == null ? "" : email;
     }
 
     private void send(String to, String subject, String html) {

@@ -8,6 +8,7 @@ import {
   FileText,
   Link as LinkIcon,
   MessageSquare,
+  RefreshCw,
   Trophy,
   User,
 } from 'lucide-react'
@@ -159,11 +160,15 @@ export default function GradeSubmission() {
         : feedbackService.grade(submissionId, payload)
     },
     onSuccess: async () => {
+      // Refresh submission/feedback/grading/dashboard caches so the status
+      // badge flips to GRADED with the saved marks immediately.
       await invalidate()
-      const message = existing ? 'Grade updated' : 'Grade submitted'
+      const message = existing
+        ? 'Grade updated and notification email sent to student!'
+        : 'Grade saved and notification email sent to student!'
       setSavedBanner(message)
       toast.success(message)
-      window.setTimeout(() => setSavedBanner(null), 4000)
+      window.setTimeout(() => setSavedBanner(null), 5000)
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
@@ -464,14 +469,21 @@ export default function GradeSubmission() {
                 className="w-full"
                 loading={gradeMutation.isPending}
                 disabled={!rangeValid}
-                leftIcon={<Trophy className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={
+                  isGraded ? (
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  )
+                }
               >
-                {isGraded ? 'Update grade' : 'Submit grade'}
+                {isGraded ? 'Update Grade' : 'Submit Grade & Notify Student'}
               </Button>
 
               <p className="flex items-start gap-1.5 text-xs leading-5 text-slate-400">
                 <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Feedback is required. Submitting moves the submission to{' '}
+                Feedback is required. The student is emailed their grade as
+                soon as it is saved — the submission moves to{' '}
                 {statusLabel('GRADED')}.
               </p>
             </form>
