@@ -40,6 +40,10 @@ public class StudyPlan {
     @JoinColumn(name = "student_id")
     private User student;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignment_id")
+    private Assignment assignment;
+
     @Column(name = "start_date")
     private LocalDate startDate;
 
@@ -115,6 +119,9 @@ public class StudyPlan {
     public void setStudent(User student) {
         this.student = student;
     }
+
+    public Assignment getAssignment() { return assignment; }
+    public void setAssignment(Assignment assignment) { this.assignment = assignment; }
 
     public LocalDate getStartDate() {
         return startDate;

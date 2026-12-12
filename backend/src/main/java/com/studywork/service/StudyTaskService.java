@@ -246,6 +246,18 @@ public class StudyTaskService {
                     "Invalid status transition " + current + " → " + target);
         }
         task.setStatus(target);
+        task.setCompletedAt(target == StudyTaskStatus.COMPLETED ? LocalDateTime.now() : null);
+        return StudyTaskResponse.from(studyTaskRepository.save(task));
+    }
+
+    /** PATCH /study-tasks/{id}/toggle-complete â€” owner only. */
+    @Transactional
+    public StudyTaskResponse toggleComplete(String email, UUID taskId) {
+        User student = requireStudent(email);
+        StudyTask task = requireOwnTask(student, taskId);
+        boolean completed = task.getStatus() == StudyTaskStatus.COMPLETED;
+        task.setStatus(completed ? StudyTaskStatus.TODO : StudyTaskStatus.COMPLETED);
+        task.setCompletedAt(completed ? null : LocalDateTime.now());
         return StudyTaskResponse.from(studyTaskRepository.save(task));
     }
 

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -131,6 +132,13 @@ public class StudyTaskController {
         StudyTaskResponse data = studyTaskService.updateTaskStatus(
                 principal.getUsername(), id, request);
         return ResponseEntity.ok(ApiResponse.success("Task status updated", data));
+    }
+
+    @PatchMapping("/{id}/toggle-complete")
+    public ResponseEntity<ApiResponse<StudyTaskResponse>> toggleComplete(
+            @AuthenticationPrincipal UserDetails principal, @PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success("Task completion updated",
+                studyTaskService.toggleComplete(principal.getUsername(), id)));
     }
 
     @Operation(summary = "Delete one of my study tasks", description = "Owning student only.")

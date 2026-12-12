@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   ClipboardList,
+  CalendarDays,
   FileCheck2,
   LayoutDashboard,
   ListTodo,
@@ -44,6 +45,7 @@ export const STUDENT_NAV: NavItem[] = [
   { to: '/student/assignments', label: 'Assignments', icon: ClipboardList },
   { to: '/student/tasks', label: 'Study Tasks', icon: ListTodo },
   { to: '/student/plans', label: 'AI Study Planner', icon: Sparkles },
+  { to: '/student/calendar', label: 'Study Calendar', icon: CalendarDays },
   { to: '/student/submissions', label: 'My Submissions', icon: FileCheck2 },
   { to: '/student/profile', label: 'Profile', icon: User },
 ]

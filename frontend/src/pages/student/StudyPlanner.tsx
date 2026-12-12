@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   CalendarRange,
+  CalendarDays,
   Check,
   ChevronDown,
   History,
@@ -28,6 +29,9 @@ import { studyTaskService } from '@/services/studyTaskService'
 import type { StudyPlanItemResponse, StudyPlanResponse } from '@/types/studyPlan'
 import { cn } from '@/utils/cn'
 import { formatDate, formatLocalDate } from '@/utils/dates'
+import { plannerService } from '@/services/plannerService'
+import type { PlannerDraft } from '@/types/planner'
+import { Link } from 'react-router-dom'
 
 /**
  * AI Study Planner (student) — `/student/plans`.
@@ -49,6 +53,7 @@ const generateSchema = z
   .object({
     startDate: z.string().min(1, 'Start date is required'),
     endDate: z.string().min(1, 'End date is required'),
+    assignmentId: z.string().optional(),
     availableHoursPerDay: z
       .string()
       .min(1, 'Available hours per day are required')
@@ -103,7 +108,12 @@ export default function StudyPlanner() {
   })
 
   const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['ai', 'study-plans'] })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['ai', 'study-plans'] }),
+      queryClient.invalidateQueries({ queryKey: ['study-tasks'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['calendar'] }),
+    ])
   }
 
   const approveMutation = useMutation({
@@ -446,10 +456,14 @@ export default function StudyPlanner() {
 
 function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const toast = useToast()
+  const [draft, setDraft] = useState<PlannerDraft | null>(null)
+  const [lastRequest, setLastRequest] = useState<{ assignmentId: string | null; startDate: string; endDate: string; availableHoursPerDay: number } | null>(null)
+  const [chatText, setChatText] = useState('')
+  const [chatMessages, setChatMessages] = useState<Array<{ from: 'you' | 'ai'; text: string }>>([])
+  const assignmentsQuery = useQuery({ queryKey: ['planner', 'assignments'], queryFn: () => plannerService.assignments() })
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
   } = useForm<GenerateValues>({
     resolver: zodResolver(generateSchema),
@@ -457,23 +471,45 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
       startDate: '',
       endDate: '',
       availableHoursPerDay: '2',
+      assignmentId: '',
     },
   })
 
   const mutation = useMutation({
-    mutationFn: (values: GenerateValues) =>
-      studyPlanService.generate({
-        startDate: values.startDate,
-        endDate: values.endDate,
-        availableHoursPerDay: Number(values.availableHoursPerDay),
-      }),
-    onSuccess: async () => {
-      await onSaved()
-      toast.success('Study plan generated — review the draft below')
-      reset()
+    mutationFn: (values: GenerateValues) => {
+      const request = { assignmentId: values.assignmentId || null, startDate: values.startDate,
+        endDate: values.endDate, availableHoursPerDay: Number(values.availableHoursPerDay) }
+      setLastRequest(request)
+      return plannerService.generate(request)
+    },
+    onSuccess: (value) => {
+      setDraft(value)
+      setChatMessages([])
+      toast.success('Draft ready. Adjust it before approving.')
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
+
+  const chatMutation = useMutation({
+    mutationFn: (message: string) => plannerService.modify(draft!, message),
+    onSuccess: (result, message) => {
+      setDraft(result.draft)
+      setChatMessages((history) => [...history, { from: 'you', text: message }, { from: 'ai', text: result.assistantMessage }])
+      setChatText('')
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  })
+  const approveMutation = useMutation({
+    mutationFn: () => plannerService.approve(draft!),
+    onSuccess: async () => { setDraft(null); await onSaved(); await toast.success('Plan approved and synced to your calendar') },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  })
+  const changeDuration = (dayIndex: number, taskIndex: number, minutes: number) => {
+    setDraft((value) => value && ({ ...value, days: value.days.map((day, d) => d !== dayIndex ? day : ({ ...day, tasks: day.tasks.map((task, t) => t !== taskIndex ? task : ({ ...task, durationMinutes: minutes })) })) }))
+  }
+  const changeDate = (dayIndex: number, date: string) => {
+    setDraft((value) => value && ({ ...value, days: value.days.map((day, index) => index === dayIndex ? { ...day, date } : day).sort((a, b) => a.date.localeCompare(b.date)) }))
+  }
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
@@ -492,7 +528,13 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
           <ErrorMessage message={getErrorMessage(mutation.error)} />
         ) : null}
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block text-sm font-medium text-slate-700">Select assignment
+            <select className="mt-1.5 h-11 w-full rounded-lg border border-slate-300 bg-white px-3" {...register('assignmentId')}>
+              <option value="">General Study Plan</option>
+              {(assignmentsQuery.data ?? []).map((assignment) => <option value={assignment.id} key={assignment.id}>[{assignment.classroomName}] {assignment.title}</option>)}
+            </select>
+          </label>
           <Input
             label="Start date"
             type="date"
@@ -532,11 +574,16 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
             </span>
           ) : (
             <span className="text-xs text-slate-400">
-              Requires at least one pending study task.
+              Choose an assignment or build a general study plan.
             </span>
           )}
         </div>
       </form>
+      {draft ? <div className="mt-6 space-y-5 border-t border-slate-200 pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="flex items-center gap-2"><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Draft · Pending Your Review</span><span className="text-sm font-semibold text-slate-800">{draft.assignmentTitle}</span></div><p className="mt-1 text-xs text-slate-500">{draft.startDate} – {draft.endDate} · up to {draft.availableHoursPerDay} hours per day</p></div><Link to="/student/calendar" className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline"><CalendarDays className="h-4 w-4" />Study Calendar</Link></div>
+        <div className="grid gap-3 lg:grid-cols-2">{draft.days.map((day, dayIndex) => <section key={`${day.date}-${dayIndex}`} className="rounded-lg border border-slate-200 p-4"><label className="mb-3 block text-sm font-semibold text-slate-800">Study date <input aria-label="Scheduled date" type="date" value={day.date} min={draft.startDate} max={draft.endDate} onChange={(event) => changeDate(dayIndex, event.target.value)} className="ml-2 rounded border border-slate-300 px-2 py-1 text-xs" /></label><div className="space-y-3">{day.tasks.map((task, taskIndex) => <div key={`${task.title}-${taskIndex}`} className="rounded-lg bg-slate-50 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-medium text-slate-900">{task.title}</p><p className="mt-1 text-xs text-slate-500">{task.description}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${task.priority === 'HIGH' ? 'bg-rose-100 text-rose-700' : task.priority === 'LOW' ? 'bg-slate-200 text-slate-600' : 'bg-indigo-100 text-indigo-700'}`}>{task.priority}</span></div><label className="mt-2 flex items-center gap-2 text-xs text-slate-600">Duration <select value={task.durationMinutes} onChange={(event) => changeDuration(dayIndex, taskIndex, Number(event.target.value))} className="rounded border border-slate-300 bg-white px-2 py-1">{Array.from({ length: 16 }, (_, index) => (index + 1) * 15).map((minutes) => <option value={minutes} key={minutes}>{minutes < 60 ? `${minutes}m` : `${minutes / 60}h`}</option>)}</select></label></div>)}</div></section>)}</div>
+        <div className="grid gap-5 lg:grid-cols-[1fr_20rem]"><div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-4"><h3 className="font-semibold text-slate-900">AI Plan Assistant</h3><div className="my-3 flex flex-wrap gap-2">{['Shift weekend tasks to weekdays', 'Break tasks into 30m intervals', 'Add testing phase'].map((chip) => <button key={chip} type="button" onClick={() => chatMutation.mutate(chip)} className="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs text-indigo-700 hover:bg-indigo-50">{chip}</button>)}</div><div className="max-h-36 space-y-2 overflow-auto">{chatMessages.map((message, index) => <p key={index} className={`rounded-lg p-2 text-xs ${message.from === 'ai' ? 'bg-white text-slate-700' : 'ml-6 bg-indigo-100 text-indigo-900'}`}><b>{message.from === 'ai' ? 'Assistant' : 'You'}:</b> {message.text}</p>)}</div><form className="mt-3 flex gap-2" onSubmit={(event) => { event.preventDefault(); if (chatText.trim()) chatMutation.mutate(chatText.trim()) }}><input value={chatText} onChange={(event) => setChatText(event.target.value)} placeholder="Ask to adjust your plan…" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"/><Button type="submit" loading={chatMutation.isPending}>Send</Button></form></div><div className="flex flex-col justify-end gap-2"><Button loading={approveMutation.isPending} onClick={() => approveMutation.mutate()}>Approve &amp; Add to Calendar</Button><Button variant="secondary" onClick={() => { setDraft(null); setChatMessages([]) }}>Discard Draft</Button><Button variant="ghost" disabled={!lastRequest || mutation.isPending} onClick={() => { if (lastRequest) mutation.mutate({ ...lastRequest, assignmentId: lastRequest.assignmentId ?? '', availableHoursPerDay: String(lastRequest.availableHoursPerDay) }) }}>Regenerate</Button></div></div>
+      </div> : null}
     </section>
   )
 }

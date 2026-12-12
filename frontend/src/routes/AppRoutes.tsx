@@ -28,6 +28,7 @@ const StudentAssignments = lazy(
 );
 const StudentDashboard = lazy(() => import("@/pages/student/StudentDashboard"));
 const StudyPlanner = lazy(() => import("@/pages/student/StudyPlanner"));
+const StudyCalendar = lazy(() => import("@/pages/student/StudyCalendar"));
 const StudyTasks = lazy(() => import("@/pages/student/StudyTasks"));
 const AssignmentSubmissions = lazy(
   () => import("@/pages/teacher/AssignmentSubmissions"),
@@ -134,6 +135,14 @@ export default function AppRoutes() {
             element={
               <RoleBasedRoute role="STUDENT">
                 <StudyPlanner />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/student/calendar"
+            element={
+              <RoleBasedRoute role="STUDENT">
+                <StudyCalendar />
               </RoleBasedRoute>
             }
           />
