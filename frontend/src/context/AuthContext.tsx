@@ -11,6 +11,7 @@ import type { AuthOptions } from '@/services/authService'
 import type {
   LoginRequest,
   RegisterRequest,
+  RegistrationResponse,
   UpdateProfileRequest,
   UserResponse,
 } from '@/types/auth'
@@ -48,7 +49,8 @@ export interface AuthContextValue {
   /** True when the session was ended by a 401 (shows the expiry notice). */
   sessionExpired: boolean
   login: (payload: LoginRequest, options?: AuthOptions) => Promise<UserResponse>
-  register: (payload: RegisterRequest) => Promise<UserResponse>
+  register: (payload: RegisterRequest) => Promise<RegistrationResponse>
+  verifyOtp: (email: string, otp: string) => Promise<UserResponse>
   updateProfile: (payload: UpdateProfileRequest) => Promise<UserResponse>
   refreshUser: () => Promise<UserResponse | null>
   logout: () => void
@@ -145,13 +147,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const register = useCallback(
-    async (payload: RegisterRequest): Promise<UserResponse> => {
-      const auth = await authService.register(payload)
-      applySession(auth.user)
-      return auth.user
+    async (payload: RegisterRequest): Promise<RegistrationResponse> => {
+      return authService.register(payload)
     },
-    [applySession],
+    [],
   )
+
+  const verifyOtp = useCallback(async (email: string, otp: string): Promise<UserResponse> => {
+    const auth = await authService.verifyOtp(email, otp)
+    applySession(auth.user)
+    return auth.user
+  }, [applySession])
 
   const updateProfile = useCallback(
     async (payload: UpdateProfileRequest): Promise<UserResponse> => {
@@ -180,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionExpired,
       login,
       register,
+      verifyOtp,
       updateProfile,
       refreshUser,
       logout,
@@ -192,6 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionExpired,
       login,
       register,
+      verifyOtp,
       updateProfile,
       refreshUser,
       logout,

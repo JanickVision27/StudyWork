@@ -29,6 +29,12 @@ export interface AuthResponse {
   user: UserResponse
 }
 
+export interface RegistrationResponse {
+  message: string
+  email: string
+  requiresVerification: boolean
+}
+
 /** POST /auth/register request (backend `RegisterRequest`). */
 export interface RegisterRequest {
   name: string

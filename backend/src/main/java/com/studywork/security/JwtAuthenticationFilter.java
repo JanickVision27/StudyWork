@@ -32,7 +32,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     /** Public endpoints where the filter must not even look at the token. */
     private static final List<RequestMatcher> PUBLIC_MATCHERS = List.of(
             new AntPathRequestMatcher("/api/v1/auth/register"),
-            new AntPathRequestMatcher("/api/v1/auth/login"));
+            new AntPathRequestMatcher("/api/v1/auth/login"),
+            new AntPathRequestMatcher("/api/v1/auth/verify-otp"),
+            new AntPathRequestMatcher("/api/v1/auth/resend-otp"));
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;

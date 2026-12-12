@@ -82,6 +82,10 @@ export default function Login() {
         from && from.startsWith('/') ? from : roleHomePath(user.role)
       navigate(target, { replace: true })
     } catch (error) {
+      if ((error as { requiresVerification?: boolean; email?: string })?.requiresVerification) {
+        navigate('/verify-otp', { state: { email: (error as { email?: string }).email ?? values.email.trim() } })
+        return
+      }
       setSubmitError(loginErrorMessage(error))
     }
   }

@@ -5,15 +5,20 @@ import com.studywork.dto.request.RegisterRequest;
 import com.studywork.dto.request.UpdateProfileRequest;
 import com.studywork.dto.response.AuthResponse;
 import com.studywork.dto.response.UserResponse;
+import com.studywork.dto.response.RegistrationResponse;
 import com.studywork.entity.User;
 import com.studywork.enums.Role;
 import com.studywork.exception.BadRequestException;
 import com.studywork.exception.DuplicateResourceException;
 import com.studywork.exception.ResourceNotFoundException;
 import com.studywork.exception.UnauthorizedException;
+import com.studywork.exception.EmailNotVerifiedException;
+import com.studywork.dto.request.VerifyOtpRequest;
+import com.studywork.dto.request.EmailRequest;
 import com.studywork.repository.UserRepository;
 import com.studywork.security.JwtService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,6 +27,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
 
 /**
  * Authentication and profile operations (STEP 9).
@@ -55,24 +62,36 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
+    private final EmailService emailService;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     /** TEACHER_INVITATION_CODE env (see .env.example). */
     @Value("${app.teacher-invitation-code:TEACHER2026}")
     private String teacherInvitationCode;
 
+    @Autowired
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       AuthenticationManager authenticationManager) {
+                       AuthenticationManager authenticationManager,
+                       EmailService emailService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
+        this.emailService = emailService;
+    }
+
+    /** Compatibility constructor for focused service tests. */
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       JwtService jwtService, AuthenticationManager authenticationManager) {
+        this(userRepository, passwordEncoder, jwtService, authenticationManager,
+                new EmailService("", "", "StudyWork"));
     }
 
     /** POST /api/v1/auth/register */
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public RegistrationResponse register(RegisterRequest request) {
         // STEP 20/21: defense in depth — the controller's Jakarta validation
         // (@Email, @Size) runs first on HTTP calls; these guards keep the
         // service correct when invoked directly (e.g. from unit tests).
@@ -89,10 +108,6 @@ public class AuthService {
         }
 
         String email = request.getEmail().trim().toLowerCase();
-        if (userRepository.existsByEmail(email)) {
-            throw new DuplicateResourceException("A user with this email already exists");
-        }
-
         Role role = parseRole(request.getRole());
         if (role == Role.TEACHER) {
             String provided = request.getInvitationCode();
@@ -102,14 +117,18 @@ public class AuthService {
             }
         }
 
-        User user = new User();
+        User user = userRepository.findByEmail(email).orElseGet(User::new);
+        if (user.getId() != null && user.isEmailVerified()) {
+            throw new DuplicateResourceException("Email already registered");
+        }
         user.setFullName(request.getName().trim());
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(role);
+        setNewOtp(user);
         userRepository.save(user);
-
-        return buildAuthResponse(user);
+        emailService.sendOtpEmail(email, user.getFullName(), user.getVerificationOtp());
+        return new RegistrationResponse("Registration initiated. Please verify your email with the OTP sent.", email, true);
     }
 
     /** POST /api/v1/auth/login */
@@ -128,7 +147,39 @@ public class AuthService {
         User user = userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
+        if (!user.isEmailVerified()) throw new EmailNotVerifiedException(user.getEmail());
         return buildAuthResponse(user);
+    }
+
+    @Transactional
+    public AuthResponse verifyOtp(VerifyOtpRequest request) {
+        User user = userRepository.findByEmail(request.getEmail().trim().toLowerCase())
+                .orElseThrow(() -> new BadRequestException("Invalid or expired OTP"));
+        if (user.isEmailVerified() || user.getVerificationOtp() == null
+                || !user.getVerificationOtp().equals(request.getOtp())
+                || user.getOtpExpiryTime() == null || !user.getOtpExpiryTime().isAfter(LocalDateTime.now())) {
+            throw new BadRequestException("Invalid or expired OTP");
+        }
+        user.setEmailVerified(true);
+        user.setVerificationOtp(null);
+        user.setOtpExpiryTime(null);
+        return buildAuthResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public void resendOtp(EmailRequest request) {
+        userRepository.findByEmail(request.getEmail().trim().toLowerCase()).filter(u -> !u.isEmailVerified())
+                .ifPresent(user -> {
+                    setNewOtp(user);
+                    userRepository.save(user);
+                    emailService.sendOtpEmail(user.getEmail(), user.getFullName(), user.getVerificationOtp());
+                });
+    }
+
+    private void setNewOtp(User user) {
+        user.setEmailVerified(false);
+        user.setVerificationOtp(Integer.toString(100000 + SECURE_RANDOM.nextInt(900000)));
+        user.setOtpExpiryTime(LocalDateTime.now().plusMinutes(10));
     }
 
     /** GET /api/v1/auth/me — resolves the principal from the token. */

@@ -30,8 +30,7 @@ import useDocumentTitle from '@/hooks/useDocumentTitle'
  *   400 + invitation → "Invalid invitation code"
  *   transport failure → "Unable to connect to server"
  *
- * On success a toast confirms the account was created and the user is sent
- * straight to their role's dashboard (the backend logs them in immediately).
+ * On success the user is sent to email verification before a session is created.
  */
 const registerSchema = z
   .object({
@@ -104,7 +103,7 @@ export default function Register() {
   const onSubmit = async (values: RegisterFormValues) => {
     setSubmitError(null)
     try {
-      await registerUser({
+      const result = await registerUser({
         name: values.name.trim(),
         email: values.email.trim(),
         password: values.password,
@@ -114,8 +113,8 @@ export default function Register() {
           ? { invitationCode: values.invitationCode.trim() }
           : {}),
       })
-      toast.success('Account created — welcome to StudyWork!')
-      navigate(roleHomePath(values.role), { replace: true })
+      toast.success('Verification code sent to your email.')
+      navigate('/verify-otp', { state: { email: result.email } })
     } catch (error) {
       setSubmitError(registerErrorMessage(error))
     }

@@ -37,13 +37,18 @@ export class ApiError extends Error {
   readonly status: number
   readonly errors: string[]
   readonly code?: string
+  readonly requiresVerification?: boolean
+  readonly email?: string
 
-  constructor(message: string, status: number, errors: string[] = [], code?: string) {
+  constructor(message: string, status: number, errors: string[] = [], code?: string,
+    details: { requiresVerification?: boolean; email?: string } = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.errors = errors
     this.code = code
+    this.requiresVerification = details.requiresVerification
+    this.email = details.email
   }
 }
 
@@ -122,6 +127,10 @@ function unwrapError(error: AxiosError<ApiResponse<unknown>>): ApiError {
   const errors = Array.isArray(body?.errors) ? body.errors.filter(Boolean) : []
 
   // Envelope-driven message (backend: `errors[0] ?? message`).
+  if (body && typeof body === 'object' && 'requiresVerification' in body) {
+    const detail = body as { requiresVerification?: boolean; email?: string; error?: string }
+    return new ApiError(detail.error ?? 'Email not verified', status, errors, error.code, detail)
+  }
   if (errors.length > 0) return new ApiError(errors[0], status, errors, error.code)
   if (body?.message) return new ApiError(body.message, status, errors, error.code)
 

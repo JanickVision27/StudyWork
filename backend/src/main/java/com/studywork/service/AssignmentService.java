@@ -24,6 +24,7 @@ import com.studywork.repository.StudyTaskRepository;
 import com.studywork.repository.SubmissionRepository;
 import com.studywork.repository.UserRepository;
 import org.springframework.data.domain.Page;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,14 +64,17 @@ public class AssignmentService {
     private final SubmissionRepository submissionRepository;
     private final StudyTaskRepository studyTaskRepository;
     private final UserRepository userRepository;
+    private final EmailService emailService;
 
+    @Autowired
     public AssignmentService(AssignmentRepository assignmentRepository,
                              AssignmentAttachmentRepository attachmentRepository,
                              ClassroomRepository classroomRepository,
                              ClassMemberRepository classMemberRepository,
                              SubmissionRepository submissionRepository,
                              StudyTaskRepository studyTaskRepository,
-                             UserRepository userRepository) {
+                             UserRepository userRepository,
+                             EmailService emailService) {
         this.assignmentRepository = assignmentRepository;
         this.attachmentRepository = attachmentRepository;
         this.classroomRepository = classroomRepository;
@@ -78,6 +82,20 @@ public class AssignmentService {
         this.submissionRepository = submissionRepository;
         this.studyTaskRepository = studyTaskRepository;
         this.userRepository = userRepository;
+        this.emailService = emailService;
+    }
+
+    /** Compatibility constructor for focused service tests. */
+    public AssignmentService(AssignmentRepository assignmentRepository,
+                             AssignmentAttachmentRepository attachmentRepository,
+                             ClassroomRepository classroomRepository,
+                             ClassMemberRepository classMemberRepository,
+                             SubmissionRepository submissionRepository,
+                             StudyTaskRepository studyTaskRepository,
+                             UserRepository userRepository) {
+        this(assignmentRepository, attachmentRepository, classroomRepository, classMemberRepository,
+                submissionRepository, studyTaskRepository, userRepository,
+                new EmailService("", "", "StudyWork"));
     }
 
     // ------------------------------------------------------------------
@@ -223,8 +241,26 @@ public class AssignmentService {
         }
         assignment.setStatus(AssignmentStatus.PUBLISHED);
         Assignment saved = assignmentRepository.save(assignment);
+        notifyEnrolledStudents(saved);
         return AssignmentResponse.from(saved,
                 attachmentRepository.findByAssignmentId(assignmentId));
+    }
+
+    private void notifyEnrolledStudents(Assignment assignment) {
+        try {
+            Classroom classroom = assignment.getClassroom();
+            String dueDate = assignment.getDueDate() == null ? "Not specified" : assignment.getDueDate().toString();
+            Integer score = assignment.getTotalMarks() == null ? null : assignment.getTotalMarks().intValue();
+            classMemberRepository.findByClassroomId(classroom.getId()).stream()
+                    .filter(member -> member.getStatus() == com.studywork.enums.ClassMemberStatus.ACTIVE)
+                    .map(com.studywork.entity.ClassMember::getStudent)
+                    .forEach(student -> emailService.sendAssignmentPublishedEmail(student.getEmail(),
+                            student.getFullName(), classroom.getClassName(), assignment.getTitle(), dueDate,
+                            score, assignment.getDescription()));
+        } catch (Exception ex) {
+            org.slf4j.LoggerFactory.getLogger(AssignmentService.class)
+                    .warn("Unable to dispatch assignment notifications: {}", ex.getMessage());
+        }
     }
 
     /** POST /api/v1/assignments/{id}/archive — owner; → ARCHIVED. */

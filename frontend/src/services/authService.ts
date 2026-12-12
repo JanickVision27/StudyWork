@@ -1,6 +1,7 @@
 import { api, clearSession, readSession, writeSession } from './api'
 import type {
   AuthResponse,
+  RegistrationResponse,
   LoginRequest,
   RegisterRequest,
   UpdateProfileRequest,
@@ -10,7 +11,7 @@ import type {
 /**
  * Auth service — `AuthController` (see `docs/api-integration.md` §7.1).
  *
- * `login` / `register` persist the session (token + absolute expiry + user)
+ * `login` and OTP verification persist the session (token + absolute expiry + user)
  * so the app can restore itself on reload; `logout` is purely client-side
  * because the backend's stateless-JWT design has no revocation endpoint.
  *
@@ -23,14 +24,22 @@ export interface AuthOptions {
 }
 
 export const authService = {
-  /** POST /auth/register → 201, stores the session. */
+  /** POST /auth/register → starts verification; it does not create a session. */
   async register(
     payload: RegisterRequest,
-    options: AuthOptions = {},
-  ): Promise<AuthResponse> {
-    const { data } = await api.post<AuthResponse>('/auth/register', payload)
-    persist(data, options.remember ?? true)
+  ): Promise<RegistrationResponse> {
+    const { data } = await api.post<RegistrationResponse>('/auth/register', payload)
     return data
+  },
+
+  async verifyOtp(email: string, otp: string): Promise<AuthResponse> {
+    const { data } = await api.post<AuthResponse>('/auth/verify-otp', { email, otp })
+    persist(data, true)
+    return data
+  },
+
+  async resendOtp(email: string): Promise<void> {
+    await api.post('/auth/resend-otp', { email })
   },
 
   /** POST /auth/login → stores the session. */

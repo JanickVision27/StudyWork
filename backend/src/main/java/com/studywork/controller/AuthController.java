@@ -3,9 +3,12 @@ package com.studywork.controller;
 import com.studywork.dto.request.LoginRequest;
 import com.studywork.dto.request.RegisterRequest;
 import com.studywork.dto.request.UpdateProfileRequest;
+import com.studywork.dto.request.VerifyOtpRequest;
+import com.studywork.dto.request.EmailRequest;
 import com.studywork.dto.response.ApiResponse;
 import com.studywork.dto.response.AuthResponse;
 import com.studywork.dto.response.UserResponse;
+import com.studywork.dto.response.RegistrationResponse;
 import com.studywork.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -59,11 +62,21 @@ public class AuthController {
 
     @Operation(summary = "Register a new user", description = "Public. STUDENT or TEACHER (with valid invitationCode). Returns JWT + user.")
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(
+    public ResponseEntity<ApiResponse<RegistrationResponse>> register(
             @Valid @RequestBody RegisterRequest request) {
-        AuthResponse data = authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Registration successful", data));
+        RegistrationResponse data = authService.register(request);
+        return ResponseEntity.ok(ApiResponse.success(data.message(), data));
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<ApiResponse<AuthResponse>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Email verified", authService.verifyOtp(request)));
+    }
+
+    @PostMapping("/resend-otp")
+    public ResponseEntity<ApiResponse<String>> resendOtp(@Valid @RequestBody EmailRequest request) {
+        authService.resendOtp(request);
+        return ResponseEntity.ok(ApiResponse.success("New OTP sent successfully.", "New OTP sent successfully."));
     }
 
     @Operation(summary = "Log in with email and password", description = "Public. Returns a JWT valid for app.jwt.expiration ms.")

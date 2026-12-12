@@ -2,6 +2,7 @@ package com.studywork;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 import java.util.TimeZone;
 
@@ -15,6 +16,7 @@ import java.util.TimeZone;
  * never exposed.</p>
  */
 @SpringBootApplication
+@EnableAsync
 public class StudyWorkApplication {
 
     public static void main(String[] args) {
