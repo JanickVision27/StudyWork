@@ -41,6 +41,8 @@ public class PlannerDraft {
         private String description;
         private StudyTaskPriority priority = StudyTaskPriority.MEDIUM;
         private Integer durationMinutes = 60;
+        /** 3-4 numbered instructions telling the student how to execute this exact task. */
+        private List<String> guideSteps = new ArrayList<>();
         public String getTitle() { return title; }
         public void setTitle(String title) { this.title = title; }
         public String getDescription() { return description; }
@@ -49,5 +51,9 @@ public class PlannerDraft {
         public void setPriority(StudyTaskPriority priority) { this.priority = priority; }
         public Integer getDurationMinutes() { return durationMinutes; }
         public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
+        public List<String> getGuideSteps() { return guideSteps; }
+        public void setGuideSteps(List<String> guideSteps) {
+            this.guideSteps = guideSteps == null ? new ArrayList<>() : guideSteps;
+        }
     }
 }

@@ -212,13 +212,39 @@ export const handlers = [
   http.post(`${BASE}/study-plans/generate`, () =>
     ok({
       assignmentId: null,
-      assignmentTitle: 'General Study Plan',
+      assignmentTitle: 'Operating Systems',
       startDate: '2030-05-01',
       endDate: '2030-05-07',
       availableHoursPerDay: 2,
-      days: [],
+      days: [
+        {
+          date: '2030-05-01',
+          tasks: [
+            {
+              title: 'Read virtual-memory fundamentals',
+              description:
+                'Read the chapter on virtual memory and take concise notes on paging, segmentation and page replacement.',
+              priority: 'HIGH',
+              durationMinutes: 45,
+              guideSteps: [
+                '1. Read pages 120-141 of the textbook',
+                '2. Take notes on paging and segmentation',
+                '3. Summarise the key terms in your own words',
+              ],
+            },
+          ],
+        },
+      ],
     }),
   ),
+
+  http.post(`${BASE}/study-plans/chat-modify`, async ({ request }) => {
+    const body = (await request.json()) as { currentDraft?: unknown }
+    return ok({
+      draft: body.currentDraft,
+      assistantMessage: 'Done — I adjusted the plan exactly as you asked.',
+    })
+  }),
 
   http.post(`${BASE}/study-plans/approve`, () =>
     ok({

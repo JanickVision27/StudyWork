@@ -1,5 +1,5 @@
 import { api, aiApi } from './api'
-import type { PlannerAssignment, PlannerDraft, CalendarEvent } from '@/types/planner'
+import type { PlannerAssignment, PlannerDraft, PlannerGeneratePayload, CalendarEvent } from '@/types/planner'
 import type { StudyPlanResponse } from '@/types/studyPlan'
 
 export const plannerService = {
@@ -7,13 +7,13 @@ export const plannerService = {
     const { data } = await api.get<PlannerAssignment[]>('/study-plans/assignments')
     return data
   },
-  async generate(payload: Omit<PlannerDraft, 'assignmentTitle' | 'days'>): Promise<PlannerDraft> {
+  async generate(payload: PlannerGeneratePayload): Promise<PlannerDraft> {
     const { data } = await aiApi.post<PlannerDraft>('/study-plans/generate', payload)
     return data
   },
-  async modify(currentDraft: PlannerDraft, userMessage: string): Promise<{ draft: PlannerDraft; assistantMessage: string }> {
+  async modify(currentDraft: PlannerDraft, userPrompt: string): Promise<{ draft: PlannerDraft; assistantMessage: string }> {
     const { data } = await aiApi.post<{ draft: PlannerDraft; assistantMessage: string }>(
-      '/study-plans/chat-modify', { currentDraft, userMessage },
+      '/study-plans/chat-modify', { currentDraft, userPrompt },
     )
     return data
   },
