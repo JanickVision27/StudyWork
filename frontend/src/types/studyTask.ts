@@ -26,6 +26,8 @@ export interface StudyTaskResponse {
   estimatedHours: number
   /** Present only when the task links to an assignment. */
   assignmentTitle?: string | null
+  /** AI execution guide (3-4 numbered steps) stored with the approved plan. */
+  guideSteps?: string[] | null
   createdAt?: string
   updatedAt?: string
 }

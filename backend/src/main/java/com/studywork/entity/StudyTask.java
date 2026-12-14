@@ -53,6 +53,15 @@ public class StudyTask {
     @Column(name = "priority", length = 20)
     private StudyTaskPriority priority;
 
+    /**
+     * Gemini-generated execution guide for this subtask — newline-separated
+     * numbered steps (one per line), persisted when an AI study plan is
+     * approved. Null for manually created tasks (the AI guide endpoint can
+     * still generate one on demand).
+     */
+    @Column(name = "guide_steps", columnDefinition = "text")
+    private String guideSteps;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
     private StudyTaskStatus status = StudyTaskStatus.TODO;
@@ -199,4 +208,6 @@ public class StudyTask {
 
     public LocalDateTime getCompletedAt() { return completedAt; }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+    public String getGuideSteps() { return guideSteps; }
+    public void setGuideSteps(String guideSteps) { this.guideSteps = guideSteps; }
 }

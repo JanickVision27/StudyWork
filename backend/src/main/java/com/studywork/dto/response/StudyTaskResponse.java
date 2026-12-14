@@ -4,6 +4,8 @@ import com.studywork.entity.StudyTask;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 /** Study task representation (never exposes other students' data). */
@@ -18,6 +20,12 @@ public class StudyTaskResponse {
     private BigDecimal estimatedHours;
     /** Null for personal tasks not linked to an assignment. */
     private String assignmentTitle;
+    /**
+     * AI execution guide for this subtask (3-4 numbered steps), stored
+     * newline-separated on the entity and exposed as an array. Null for
+     * tasks that were created manually or before V19.
+     */
+    private List<String> guideSteps;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -36,6 +44,12 @@ public class StudyTaskResponse {
         dto.estimatedHours = task.getEstimatedHours();
         if (task.getAssignment() != null) {
             dto.assignmentTitle = task.getAssignment().getTitle();
+        }
+        if (task.getGuideSteps() != null && !task.getGuideSteps().isBlank()) {
+            dto.guideSteps = Arrays.stream(task.getGuideSteps().split("\n"))
+                    .map(String::trim)
+                    .filter(step -> !step.isEmpty())
+                    .toList();
         }
         dto.createdAt = task.getCreatedAt();
         dto.updatedAt = task.getUpdatedAt();
@@ -104,6 +118,14 @@ public class StudyTaskResponse {
 
     public void setAssignmentTitle(String assignmentTitle) {
         this.assignmentTitle = assignmentTitle;
+    }
+
+    public List<String> getGuideSteps() {
+        return guideSteps;
+    }
+
+    public void setGuideSteps(List<String> guideSteps) {
+        this.guideSteps = guideSteps;
     }
 
     public LocalDateTime getCreatedAt() {
