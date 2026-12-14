@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.studywork.config.GeminiConfig;
 import com.studywork.exception.AiServiceException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -58,10 +59,18 @@ public class GeminiClient {
     private final GeminiConfig config;
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
+    private final GroqService groqService;
 
     public GeminiClient(GeminiConfig config, ObjectMapper objectMapper) {
+        this(config, objectMapper, null);
+    }
+
+    @Autowired
+    public GeminiClient(GeminiConfig config, ObjectMapper objectMapper,
+                        GroqService groqService) {
         this.config = config;
         this.objectMapper = objectMapper;
+        this.groqService = groqService;
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout((int) config.getConnectTimeoutMs());
@@ -81,6 +90,44 @@ public class GeminiClient {
      */
     public String generateContent(String systemInstruction, String userText,
                                   boolean jsonMode) {
+        if (!config.isEnabled()) {
+            if (groqService != null && groqService.isEnabled()) {
+                log.info("Gemini is not configured; routing AI request to Groq");
+                return groqService.generateContent(fallbackPrompt(
+                        systemInstruction, userText, jsonMode));
+            }
+            throw new AiServiceException(
+                    "AI features are disabled (GEMINI_API_KEY is not configured)",
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        }
+
+        try {
+            return generateWithGemini(systemInstruction, userText, jsonMode);
+        } catch (RuntimeException ex) {
+            if (groqService == null || !groqService.isEnabled()) {
+                throw ex;
+            }
+            log.warn("Gemini request failed; failing over to Groq: model={}, cause={}",
+                    config.getModel(), ex.getClass().getSimpleName());
+            try {
+                return groqService.generateContent(fallbackPrompt(
+                        systemInstruction, userText, jsonMode));
+            } catch (RuntimeException groqFailure) {
+                log.warn("Groq fallback failed; retrying Gemini: model={}, cause={}",
+                        config.getModel(), groqFailure.getClass().getSimpleName());
+                try {
+                    return generateWithGemini(systemInstruction, userText, jsonMode);
+                } catch (RuntimeException retryFailure) {
+                    retryFailure.addSuppressed(ex);
+                    retryFailure.addSuppressed(groqFailure);
+                    throw retryFailure;
+                }
+            }
+        }
+    }
+
+    private String generateWithGemini(String systemInstruction, String userText,
+                                      boolean jsonMode) {
         if (!config.isEnabled()) {
             throw new AiServiceException(
                     "AI features are disabled (GEMINI_API_KEY is not configured)",
@@ -141,6 +188,19 @@ public class GeminiClient {
         String text = extractText(raw);
         log.info("Gemini response: chars={}", text.length());
         return text;
+    }
+
+    private String fallbackPrompt(String systemInstruction, String userText,
+                                  boolean jsonMode) {
+        StringBuilder prompt = new StringBuilder();
+        if (systemInstruction != null && !systemInstruction.isBlank()) {
+            prompt.append(systemInstruction.strip()).append("\n\n");
+        }
+        prompt.append(userText);
+        if (jsonMode) {
+            prompt.append("\n\nReturn valid JSON only, without markdown code fences or commentary.");
+        }
+        return prompt.toString();
     }
 
     /** Maps upstream HTTP status codes to enveloped API errors. */

@@ -1,5 +1,6 @@
 package com.studywork.config;
 
+import com.studywork.ai.AiKeyValidator;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -62,7 +63,7 @@ public class GeminiConfig {
      * and the core application keeps working (spec requirement).
      */
     public boolean isEnabled() {
-        return apiKey != null && !apiKey.isBlank();
+        return AiKeyValidator.isConfigured(apiKey);
     }
 
     public long getConnectTimeoutMs() {
