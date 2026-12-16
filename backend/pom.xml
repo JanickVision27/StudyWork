@@ -147,6 +147,20 @@
     </dependencies>
 
     <build>
+        <!-- Keep deployed migration checksums intact. Only the H2 test location
+             substitutes V20; all other migrations come from the production set. -->
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <testResource>
+                <directory>src/main/resources/db/migration</directory>
+                <targetPath>db/h2-migration</targetPath>
+                <excludes>
+                    <exclude>V20__add_study_task_reminders.sql</exclude>
+                </excludes>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <!-- Repackages the executable fat JAR (java -jar). Version is
