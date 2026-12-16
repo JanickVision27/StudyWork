@@ -350,6 +350,9 @@ public class AssignmentService {
     }
 
     private void requireAssignmentOwner(User user, Assignment assignment, String message) {
+        requireRole(user, Role.TEACHER, message);
+        if (assignment.getClassroom() == null) throw new ForbiddenException(message);
+        requireOwner(user, assignment.getClassroom(), message);
         if (assignment.getTeacher() == null
                 || !user.getId().equals(assignment.getTeacher().getId())) {
             throw new ForbiddenException(message);
@@ -358,10 +361,11 @@ public class AssignmentService {
 
     /** Owner teacher always passes; students need an ACTIVE membership. */
     private void requireClassroomAccess(User user, Classroom classroom, String message) {
-        boolean owner = classroom.getTeacher() != null
+        boolean owner = user.getRole() == Role.TEACHER && classroom.getTeacher() != null
                 && user.getId().equals(classroom.getTeacher().getId());
         boolean enrolled = user.getRole() == Role.STUDENT
-                && classMemberRepository.existsByClassroomAndStudent(classroom, user);
+                && classMemberRepository.existsByClassroomAndStudentAndStatus(
+                        classroom, user, com.studywork.enums.ClassMemberStatus.ACTIVE);
         if (!owner && !enrolled) {
             throw new ForbiddenException(message);
         }
@@ -369,7 +373,9 @@ public class AssignmentService {
 
     /** Detail access: owner, or enrolled student for non-DRAFT (draft → 404). */
     private void requireAssignmentAccess(User user, Assignment assignment) {
-        boolean owner = assignment.getTeacher() != null
+        boolean owner = user.getRole() == Role.TEACHER && assignment.getTeacher() != null
+                && assignment.getClassroom() != null && assignment.getClassroom().getTeacher() != null
+                && user.getId().equals(assignment.getClassroom().getTeacher().getId())
                 && user.getId().equals(assignment.getTeacher().getId());
         if (owner) {
             return;
@@ -377,7 +383,8 @@ public class AssignmentService {
         Classroom classroom = assignment.getClassroom();
         boolean enrolled = user.getRole() == Role.STUDENT
                 && classroom != null
-                && classMemberRepository.existsByClassroomAndStudent(classroom, user);
+                && classMemberRepository.existsByClassroomAndStudentAndStatus(
+                        classroom, user, com.studywork.enums.ClassMemberStatus.ACTIVE);
         if (!enrolled) {
             throw new ForbiddenException(
                     "You do not have access to this assignment");

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import Loader from "@/components/common/Loader";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import NotFound from "@/pages/shared/NotFound";
@@ -39,9 +39,6 @@ const TeacherClassroomDetails = lazy(
 );
 const CreateAssignment = lazy(() => import("@/pages/teacher/CreateAssignment"));
 const GradeSubmission = lazy(() => import("@/pages/teacher/GradeSubmission"));
-const ManageAssignments = lazy(
-  () => import("@/pages/teacher/ManageAssignments"),
-);
 const TeacherClassrooms = lazy(
   () => import("@/pages/teacher/TeacherClassrooms"),
 );
@@ -194,12 +191,12 @@ export default function AppRoutes() {
             path="/teacher/assignments"
             element={
               <RoleBasedRoute role="TEACHER">
-                <ManageAssignments />
+                <Navigate to="/teacher/classrooms" replace />
               </RoleBasedRoute>
             }
           />
           <Route
-            path="/teacher/assignments/new"
+            path="/teacher/classrooms/:classroomId/assignments/new"
             element={
               <RoleBasedRoute role="TEACHER">
                 <CreateAssignment />
@@ -207,7 +204,7 @@ export default function AppRoutes() {
             }
           />
           <Route
-            path="/teacher/assignments/:assignmentId/edit"
+            path="/teacher/classrooms/:classroomId/assignments/:assignmentId/edit"
             element={
               <RoleBasedRoute role="TEACHER">
                 <CreateAssignment />

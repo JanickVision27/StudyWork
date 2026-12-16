@@ -35,7 +35,7 @@ public class StudyReminderScheduler {
             )
             INSERT INTO notifications (id, user_id, title, message, type, created_at, link_url)
             SELECT gen_random_uuid(), student_id, 'Study task reminder',
-                   title || ' • ' || due_date::date, 'STUDY_TASK_REMINDER', CURRENT_TIMESTAMP, '/student/calendar'
+                   title || ' • ' || due_date::date, 'STUDY_REMINDER', CURRENT_TIMESTAMP, '/student/calendar'
             FROM due
             """, today, today.plusDays(1));
         // No surrounding transaction: bell persistence and each lease commit before HTTP.

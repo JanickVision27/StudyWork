@@ -74,6 +74,7 @@ export function NavLinks({
           <li key={item.to}>
             <NavLink
               to={item.to}
+              aria-label={item.label}
               end={item.end}
               onClick={onNavigate}
               title={collapsed ? item.label : undefined}
@@ -97,9 +98,6 @@ export function NavLinks({
               >
                 {item.label}
               </span>
-              {collapsed ? (
-                <span className="sr-only">{item.label}</span>
-              ) : null}
             </NavLink>
           </li>
         )

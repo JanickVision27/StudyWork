@@ -22,6 +22,9 @@ public interface ClassMemberRepository extends JpaRepository<ClassMember, UUID> 
 
     List<ClassMember> findByStatus(com.studywork.enums.ClassMemberStatus status);
 
+    boolean existsByClassroomAndStudentAndStatus(Classroom classroom, User student,
+                                               com.studywork.enums.ClassMemberStatus status);
+
     boolean existsByClassroomAndStudent(Classroom classroom, User student);
 
     long countByClassroom(Classroom classroom);

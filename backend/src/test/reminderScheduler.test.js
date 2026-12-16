@@ -31,11 +31,14 @@ test('dispatches due reminders once to eligible owners only', async t => {
   }
   await db.exec(`INSERT INTO study_tasks (id, title, reminder_type, due_date) VALUES
     (gen_random_uuid(), 'orphan', 'SAME_DAY', '2030-05-01')`)
+  await db.exec(`INSERT INTO users VALUES (gen_random_uuid(), 'STUDENT', 'other@example.test')`)
   // Execute the production JDBC statement, translating only parameter markers.
   const source = readFileSync(`${main}/java/com/studywork/service/StudyReminderScheduler.java`, 'utf8')
   const sql = source.split('"""')[1].replace('?', '$1').replace('?', '$2')
   await db.query(sql, [today, tomorrow])
   await db.query(sql, [today, tomorrow])
+  assert.deepEqual((await db.query(`SELECT DISTINCT email, type FROM notifications n
+    JOIN users u ON u.id=n.user_id`)).rows, [{ email: 'owner@example.test', type: 'STUDY_REMINDER' }])
   const { rows } = await db.query(`SELECT message, role FROM notifications n JOIN users u ON u.id=n.user_id ORDER BY message`)
   assert.deepEqual(rows, [{ message: `today • ${today}`, role: 'STUDENT' }, { message: `tomorrow • ${tomorrow}`, role: 'STUDENT' }])
   assert.deepEqual((await db.query('SELECT title FROM study_tasks WHERE reminder_sent ORDER BY title')).rows,

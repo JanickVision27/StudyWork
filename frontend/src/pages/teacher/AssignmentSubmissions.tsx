@@ -96,7 +96,7 @@ export default function AssignmentSubmissions() {
     const error = assignmentQuery.error ?? submissionsQuery.error
     return (
       <div className="space-y-4">
-        <BackButton onClick={() => navigate('/teacher/assignments')} />
+        <BackButton onClick={() => navigate(classroomId ? `/teacher/classrooms/${classroomId}` : '/teacher/classrooms')} />
         <ErrorMessage
           size="lg"
           title="Could not load submissions"
@@ -114,14 +114,14 @@ export default function AssignmentSubmissions() {
   if (!assignment) {
     return (
       <div className="space-y-4">
-        <BackButton onClick={() => navigate('/teacher/assignments')} />
+        <BackButton onClick={() => navigate(classroomId ? `/teacher/classrooms/${classroomId}` : '/teacher/classrooms')} />
         <EmptyState
           icon={<FileCheck2 className="h-6 w-6" />}
           title="Assignment not found"
           description="It may have been deleted."
           action={
-            <Button onClick={() => navigate('/teacher/assignments')}>
-              Back to assignments
+            <Button onClick={() => navigate(classroomId ? `/teacher/classrooms/${classroomId}` : '/teacher/classrooms')}>
+              Back to classroom
             </Button>
           }
         />
@@ -131,7 +131,7 @@ export default function AssignmentSubmissions() {
 
   return (
     <div className="space-y-6">
-      <BackButton onClick={() => navigate('/teacher/assignments')} />
+      <BackButton onClick={() => navigate(classroomId ? `/teacher/classrooms/${classroomId}` : '/teacher/classrooms')} />
 
       {/* Assignment header */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
@@ -157,6 +157,9 @@ export default function AssignmentSubmissions() {
           </Button>
         </div>
 
+        {assignment.description && <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{assignment.description}</p>}
+        {assignment.instructions && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{assignment.instructions}</p>}
+        <p className="mt-2 text-xs text-slate-500">Submission format: {assignment.submissionType}</p>
         {/* Summary */}
         <dl className="mt-4 grid gap-3 sm:grid-cols-3">
           <div className="rounded-lg bg-slate-50 px-3 py-2.5">
@@ -302,7 +305,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
       leftIcon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
       onClick={onClick}
     >
-      Back to assignments
+      Back to classroom
     </Button>
   )
 }

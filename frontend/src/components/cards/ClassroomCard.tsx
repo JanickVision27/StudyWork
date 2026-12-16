@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { BookOpen, Hash, Users } from 'lucide-react'
 import Badge from '@/components/common/Badge'
 import Card from '@/components/common/Card'
@@ -48,20 +48,6 @@ export default function ClassroomCard({
   const isCompact = variant === 'compact'
   const canSeeCode = viewerRole === 'TEACHER' && classroom.joinCode
 
-  const handleCardClick = (event: MouseEvent<HTMLDivElement>) => {
-    // Let nested action controls (copy, edit, etc.) handle their own clicks.
-    if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"]') !== event.currentTarget) return
-    onClick?.()
-  }
-
-  const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget) return
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      onClick?.()
-    }
-  }
-
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
@@ -108,7 +94,7 @@ export default function ClassroomCard({
           {classroom.memberCount ?? 0}{' '}
           {classroom.memberCount === 1 ? 'member' : 'members'}
         </span>
-        {action ? <div className="flex flex-wrap gap-2">{action}</div> : null}
+        {action ? <div className="relative z-10 flex flex-wrap gap-2">{action}</div> : null}
       </div>
     </>
   )
@@ -116,18 +102,16 @@ export default function ClassroomCard({
   if (onClick) {
     return (
       <div
-        role="button"
-        tabIndex={0}
-        onClick={handleCardClick}
-        onKeyDown={handleCardKeyDown}
         className={cn(
-          'block w-full rounded-xl border border-slate-200 bg-white p-5 text-left shadow-card',
+          'relative block w-full rounded-xl border border-slate-200 bg-white p-5 text-left shadow-card',
           'transition-shadow hover:-translate-y-0.5 hover:shadow-md hover:ring-1 hover:ring-primary-100',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500',
           className,
         )}
       >
         {body}
+        <button type="button" aria-label={`Open ${classroom.className}`} onClick={onClick}
+          className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-primary-500" />
       </div>
     )
   }

@@ -22,7 +22,7 @@ import { cn } from '@/utils/cn'
  * - "Mark all as read" clears the badge (`PATCH …/read-all`).
  */
 export default function NotificationBell() {
-  const { role } = useAuth()
+  const { role, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -31,14 +31,14 @@ export default function NotificationBell() {
   const containerRef = useRef<HTMLDivElement>(null)
 
   const unreadQuery = useQuery({
-    queryKey: ['notifications', 'unread-count'],
+    queryKey: ['notifications', user?.id, role, 'unread-count'],
     queryFn: () => notificationService.getUnreadCount(),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   })
 
   const listQuery = useQuery({
-    queryKey: ['notifications'],
+    queryKey: ['notifications', user?.id, role],
     queryFn: () => notificationService.getAll(),
     enabled: open,
   })
@@ -69,7 +69,7 @@ export default function NotificationBell() {
   }, [open])
 
   const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    await queryClient.invalidateQueries({ queryKey: ['notifications', user?.id, role] })
   }
 
   const markAllMutation = useMutation({
