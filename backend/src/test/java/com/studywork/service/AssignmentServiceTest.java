@@ -192,7 +192,8 @@ class AssignmentServiceTest {
     @Test
     void enrolledStudentSeesPublishedAssignment() {
         Assignment published = assignment(roomA, teacherA, AssignmentStatus.PUBLISHED);
-        when(classMemberRepository.existsByClassroomAndStudent(roomA, student))
+        when(classMemberRepository.existsByClassroomAndStudentAndStatus(
+                roomA, student, com.studywork.enums.ClassMemberStatus.ACTIVE))
                 .thenReturn(true);
 
         AssignmentResponse response = service.getAssignmentById("s@study.test", published.getId());
@@ -202,7 +203,8 @@ class AssignmentServiceTest {
     @Test
     void studentCannotSeeDraftAssignment() {
         Assignment draft = assignment(roomA, teacherA, AssignmentStatus.DRAFT);
-        when(classMemberRepository.existsByClassroomAndStudent(roomA, student))
+        when(classMemberRepository.existsByClassroomAndStudentAndStatus(
+                roomA, student, com.studywork.enums.ClassMemberStatus.ACTIVE))
                 .thenReturn(true);
 
         // drafts are hidden — 404, no existence leak
@@ -213,7 +215,8 @@ class AssignmentServiceTest {
     @Test
     void unenrolledStudentCannotSeePublishedAssignment() {
         Assignment published = assignment(roomA, teacherA, AssignmentStatus.PUBLISHED);
-        when(classMemberRepository.existsByClassroomAndStudent(roomA, student))
+        when(classMemberRepository.existsByClassroomAndStudentAndStatus(
+                roomA, student, com.studywork.enums.ClassMemberStatus.ACTIVE))
                 .thenReturn(false);
 
         assertThatThrownBy(() -> service.getAssignmentById("s@study.test", published.getId()))
@@ -283,5 +286,40 @@ class AssignmentServiceTest {
                 createRequest(new BigDecimal("50"), null)))
                 .isInstanceOf(BadRequestException.class);
         verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    void ownerCanEditAndDeleteWorkWithoutSubmissions() {
+        Assignment draft = assignment(roomA, teacherA, AssignmentStatus.DRAFT);
+        var update = new UpdateAssignmentRequest();
+        update.setTitle("Revision");
+        service.updateAssignment(teacherA.getEmail(), draft.getId(), update);
+        assertThat(service.getAssignmentById(teacherA.getEmail(), draft.getId()).getTitle())
+                .isEqualTo("Revision");
+        service.deleteAssignment(teacherA.getEmail(), draft.getId());
+        verify(assignmentRepository).delete(draft);
+    }
+
+    @Test
+    void submissionsAndGradesAreKeptByArchivingInsteadOfDeleting() {
+        Assignment work = assignment(roomA, teacherA, AssignmentStatus.PUBLISHED);
+        when(submissionRepository.countByAssignmentId(work.getId())).thenReturn(1L);
+        service.deleteAssignment(teacherA.getEmail(), work.getId());
+        assertThat(work.getStatus()).isEqualTo(AssignmentStatus.ARCHIVED);
+        verify(assignmentRepository, never()).delete(work);
+        verify(attachmentRepository, never()).deleteByAssignmentId(work.getId());
+        verify(submissionRepository).countByAssignmentId(work.getId());
+        org.mockito.Mockito.verifyNoMoreInteractions(submissionRepository);
+    }
+
+    @Test
+    void classroomOwnershipAndRoleAreRequiredEvenForStaleAssignmentOwners() {
+        Assignment work = assignment(roomB, teacherA, AssignmentStatus.PUBLISHED);
+        assertThatThrownBy(() -> service.deleteAssignment(teacherA.getEmail(), work.getId()))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.getAssignmentById(teacherA.getEmail(), work.getId()))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.deleteAssignment(student.getEmail(), work.getId()))
+                .isInstanceOf(ForbiddenException.class);
     }
 }

@@ -16,7 +16,6 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import ClassroomCard from '@/components/cards/ClassroomCard'
-import Badge from '@/components/common/Badge'
 import Button from '@/components/common/Button'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import EmptyState from '@/components/common/EmptyState'
@@ -207,10 +206,6 @@ export default function TeacherClassrooms() {
                 onClick={() => navigate(`/teacher/classrooms/${classroom.id}`)}
                 action={
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      status={classroom.isActive ? 'ACTIVE' : 'INACTIVE'}
-                      dot
-                    />
                     <Button
                       variant="secondary"
                       size="sm"
@@ -224,7 +219,7 @@ export default function TeacherClassrooms() {
                       onClick={() => void copyCode(classroom)}
                       title="Copy join code"
                     >
-                      {classroom.joinCode}
+                      Copy code
                     </Button>
                   </div>
                 }

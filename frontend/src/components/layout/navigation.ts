@@ -53,7 +53,6 @@ export const STUDENT_NAV: NavItem[] = [
 export const TEACHER_NAV: NavItem[] = [
   { to: '/teacher', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/teacher/classrooms', label: 'My Classrooms', icon: School },
-  { to: '/teacher/assignments', label: 'Assignments', icon: ClipboardList },
   { to: '/teacher/submissions', label: 'Submissions', icon: FileCheck2 },
   { to: '/teacher/grading', label: 'Grading', icon: PenLine },
   { to: '/teacher/profile', label: 'Profile', icon: User },

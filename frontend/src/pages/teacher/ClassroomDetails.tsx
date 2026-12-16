@@ -1,12 +1,11 @@
+import ManageAssignments from './ManageAssignments'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Check,
-  ClipboardList,
   Copy,
   Pencil,
-  Plus,
   Power,
   Trash2,
   Users,
@@ -26,7 +25,6 @@ import Skeleton from '@/components/common/Skeleton'
 import Textarea from '@/components/common/Textarea'
 import { useToast } from '@/components/common/Toast'
 import useDocumentTitle from '@/hooks/useDocumentTitle'
-import { assignmentService } from '@/services/assignmentService'
 import { getErrorMessage } from '@/services/api'
 import { classroomService } from '@/services/classroomService'
 import type { ClassMemberResponse } from '@/types/classroom'
@@ -83,13 +81,6 @@ export default function ClassroomDetails() {
     retry: false,
   })
 
-  const assignmentsQuery = useQuery({
-    queryKey: ['classrooms', id, 'assignments', 'teacher'],
-    queryFn: () => assignmentService.getByClassroom(id, 0, 100),
-    enabled: id !== '',
-    retry: false,
-  })
-
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['classrooms'] })
     await queryClient.invalidateQueries({ queryKey: ['assignments'] })
@@ -140,7 +131,7 @@ export default function ClassroomDetails() {
     )
   }
 
-  if (classroomQuery.error || !classroomQuery.data) {
+  if (classroomQuery.error || classroomQuery.data?.id !== id) {
     return (
       <div className="space-y-4">
         <BackButton onClick={() => navigate('/teacher/classrooms')} />
@@ -160,7 +151,6 @@ export default function ClassroomDetails() {
 
   const classroom = classroomQuery.data
   const members = membersQuery.data ?? []
-  const assignments = assignmentsQuery.data?.content ?? []
 
   return (
     <div className="space-y-6">
@@ -195,17 +185,7 @@ export default function ClassroomDetails() {
               leftIcon={<Pencil className="h-4 w-4" aria-hidden="true" />}
               onClick={() => setEditOpen(true)}
             >
-              Edit
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-              onClick={() =>
-                navigate(`/teacher/assignments/new?classroom=${classroom.id}`)
-              }
-            >
-              Create assignment
+              Edit classroom
             </Button>
           </div>
         </div>
@@ -249,7 +229,8 @@ export default function ClassroomDetails() {
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+        <ManageAssignments key={id} classroomId={id} />
         {/* ---------- Members ---------- */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
           <div className="flex items-center justify-between gap-2">
@@ -327,80 +308,6 @@ export default function ClassroomDetails() {
           )}
         </section>
 
-        {/* ---------- Assignments ---------- */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <ClipboardList className="h-4 w-4 text-slate-400" aria-hidden="true" />
-              Assignments
-            </h2>
-            <span className="text-sm text-slate-500">{assignments.length}</span>
-          </div>
-
-          {assignmentsQuery.isLoading ? (
-            <div className="mt-4 space-y-2" aria-busy="true">
-              <Skeleton variant="text" lines={3} />
-            </div>
-          ) : assignmentsQuery.error ? (
-            <ErrorMessage
-              size="sm"
-              className="mt-4"
-              title="Could not load assignments"
-              message={
-                assignmentsQuery.error instanceof Error
-                  ? assignmentsQuery.error.message
-                  : 'Unknown error'
-              }
-              onRetry={() => void assignmentsQuery.refetch()}
-            />
-          ) : assignments.length === 0 ? (
-            <EmptyState
-              size="sm"
-              className="mt-4"
-              icon={<ClipboardList className="h-6 w-6" />}
-              title="No assignments yet"
-              description="Create the first piece of work for this classroom."
-              action={
-                <Button
-                  size="sm"
-                  leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                  onClick={() =>
-                    navigate(`/teacher/assignments/new?classroom=${classroom.id}`)
-                  }
-                >
-                  Create assignment
-                </Button>
-              }
-            />
-          ) : (
-            <ul className="mt-4 space-y-2">
-              {assignments.map((assignment) => (
-                <li key={assignment.id}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(
-                        `/teacher/assignments/${assignment.id}/submissions`,
-                      )
-                    }
-                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 text-left transition hover:border-primary-200 hover:bg-primary-50"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-slate-800">
-                        {assignment.title}
-                      </span>
-                      <span className="block text-xs text-slate-500">
-                        Due {formatDate(assignment.dueDate)} ·{' '}
-                        {assignment.totalMarks} marks
-                      </span>
-                    </span>
-                    <Badge status={assignment.status} dot />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
 
       {/* ---------- Edit modal ---------- */}

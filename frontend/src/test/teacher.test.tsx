@@ -1,7 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import CreateAssignment from '@/pages/teacher/CreateAssignment'
 import TeacherClassrooms from '@/pages/teacher/TeacherClassrooms'
 import { classroom, renderApp, renderWithProviders } from './utils'
 import { teacher as teacherSession } from './mocks/handlers'
@@ -12,23 +11,14 @@ const teacher = teacherSession
 describe('assignment creation form', () => {
   it('validates every required field before saving a draft', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<CreateAssignment />, {
-      route: '/teacher/assignments/new',
-      user: teacher,
-    })
-
-    // Wait for `GET /classrooms` to populate the dropdown — without it the
-    // "Save as Draft" button is legitimately disabled.
-    await screen.findByRole('option', { name: classroom.className })
+    renderApp(`/teacher/classrooms/${classroom.id}/assignments/new`, { user: teacher })
+    expect(await screen.findByText(`Classroom: ${classroom.className}`)).toBeVisible()
 
     // The form pre-fills 100 marks, so clear it to exercise that rule too.
     await user.clear(screen.getByLabelText(/^total marks/i))
     await user.click(screen.getByRole('button', { name: /save as draft/i }))
 
     expect(await screen.findByText('Title is required')).toBeInTheDocument()
-    // The classroom dropdown is flagged invalid too (its placeholder text is
-    // identical to the error copy, so assert on `aria-invalid` instead).
-    expect(screen.getByLabelText(/^classroom/i)).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText('Maximum marks are required')).toBeInTheDocument()
     expect(screen.getByText('Due date and time are required')).toBeInTheDocument()
     // No POST left the browser.

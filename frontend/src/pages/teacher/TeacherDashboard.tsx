@@ -406,10 +406,10 @@ export default function TeacherDashboard() {
               Recent assignments
             </h2>
             <Link
-              to="/teacher/assignments"
+              to="/teacher/classrooms"
               className="text-sm font-medium text-primary-600 hover:underline"
             >
-              Manage
+              Manage in classrooms
             </Link>
           </div>
           <div className="mt-4 space-y-3">
@@ -445,10 +445,10 @@ export default function TeacherDashboard() {
               Upcoming deadlines
             </h2>
             <Link
-              to="/teacher/assignments"
+              to="/teacher/classrooms"
               className="text-sm font-medium text-primary-600 hover:underline"
             >
-              All assignments
+              My classrooms
             </Link>
           </div>
           <div className="mt-4 space-y-3">

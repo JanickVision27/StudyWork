@@ -62,7 +62,7 @@ public class NotificationService {
     public NotificationResponse markRead(String email, UUID notificationId) {
         User user = requireUser(email);
         Notification notification = notificationRepository
-                .findByIdAndUserId(notificationId, user.getId())
+                .findByUserIdAndId(user.getId(), notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Notification not found: " + notificationId));
         notification.setRead(true);

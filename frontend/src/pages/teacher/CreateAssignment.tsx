@@ -1,14 +1,13 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, Save, Send } from 'lucide-react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import Button from '@/components/common/Button'
 import ErrorMessage from '@/components/common/ErrorMessage'
 import Input from '@/components/common/Input'
-import Select from '@/components/common/Select'
 import Skeleton from '@/components/common/Skeleton'
 import Textarea from '@/components/common/Textarea'
 import { useToast } from '@/components/common/Toast'
@@ -19,7 +18,7 @@ import { getErrorMessage } from '@/services/api'
 import { toDateTimeLocal } from '@/utils/dates'
 
 /**
- * CreateAssignment — `/teacher/assignments/new` (and `/edit/:assignmentId`).
+ * CreateAssignment — classroom-scoped create and edit forms.
  *
  * `POST /assignments/classroom/{classroomId}` always creates a **draft**
  * (`docs/api-integration.md` §7.3 #13), so "Save and publish" chains that with
@@ -30,7 +29,6 @@ import { toDateTimeLocal } from '@/utils/dates'
  */
 const assignmentSchema = z
   .object({
-    classroomId: z.string().min(1, 'Choose a classroom'),
     title: z.string().min(1, 'Title is required').max(255, 'Max 255 characters'),
     description: z.string().max(4000, 'Max 4000 characters').optional(),
     instructions: z.string().max(8000, 'Max 8000 characters').optional(),
@@ -53,19 +51,20 @@ const assignmentSchema = z
 type FormValues = z.infer<typeof assignmentSchema>
 
 export default function CreateAssignment() {
-  const { assignmentId } = useParams<{ assignmentId: string }>()
+  const { assignmentId, classroomId = '' } = useParams()
+  const classroomPath = `/teacher/classrooms/${classroomId}`
   const isEdit = Boolean(assignmentId)
   useDocumentTitle(isEdit ? 'Edit assignment' : 'New assignment')
 
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
-  const [searchParams] = useSearchParams()
-  const preselected = searchParams.get('classroom') ?? ''
 
-  const classroomsQuery = useQuery({
-    queryKey: ['classrooms', 'all'],
-    queryFn: () => classroomService.getAll(),
+  const classroomQuery = useQuery({
+    queryKey: ['classrooms', classroomId],
+    queryFn: () => classroomService.getById(classroomId),
+    enabled: !!classroomId,
+    retry: false,
   })
 
   const assignmentQuery = useQuery({
@@ -79,12 +78,10 @@ export default function CreateAssignment() {
     register,
     handleSubmit,
     reset,
-    watch,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(assignmentSchema),
     defaultValues: {
-      classroomId: preselected,
       title: '',
       description: '',
       instructions: '',
@@ -100,7 +97,6 @@ export default function CreateAssignment() {
     if (!isEdit || !assignmentQuery.data) return
     const assignment = assignmentQuery.data
     reset({
-      classroomId: assignment.classroomId,
       title: assignment.title,
       description: assignment.description ?? '',
       instructions: assignment.instructions ?? '',
@@ -111,12 +107,6 @@ export default function CreateAssignment() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, seedKey, assignmentQuery.data])
 
-  // Preselect the classroom when arriving from a classroom page.
-  useEffect(() => {
-    if (isEdit || !preselected) return
-    reset((current) => ({ ...current, classroomId: preselected }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preselected, isEdit])
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['assignments'] })
@@ -139,7 +129,7 @@ export default function CreateAssignment() {
         return assignmentService.update(assignmentId!, payload)
       }
 
-      const created = await assignmentService.create(values.classroomId, payload)
+      const created = await assignmentService.create(classroomId, payload)
       return values.publish
         ? assignmentService.publish(created.id)
         : created
@@ -153,22 +143,12 @@ export default function CreateAssignment() {
             ? 'Assignment published — students can see it now'
             : 'Assignment saved as draft',
       )
-      navigate('/teacher/assignments')
+      navigate(classroomPath)
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
 
-  const classrooms = classroomsQuery.data ?? []
-  const classroomOptions = useMemo(
-    () =>
-      classrooms.map((classroom) => ({
-        value: classroom.id,
-        label: classroom.className,
-      })),
-    [classrooms],
-  )
-
-  if (assignmentQuery.isLoading || classroomsQuery.isLoading) {
+  if (assignmentQuery.isLoading || classroomQuery.isLoading) {
     return (
       <div className="space-y-4" aria-busy="true">
         <Skeleton variant="title" width="14rem" height="1.75rem" />
@@ -180,7 +160,7 @@ export default function CreateAssignment() {
   if (assignmentQuery.error) {
     return (
       <div className="space-y-4">
-        <BackButton onClick={() => navigate('/teacher/assignments')} />
+        <BackButton onClick={() => navigate(classroomPath)} />
         <ErrorMessage
           size="lg"
           title="Could not load this assignment"
@@ -195,31 +175,35 @@ export default function CreateAssignment() {
     )
   }
 
-  if (classroomsQuery.error) {
+  if (classroomQuery.error) {
     return (
       <ErrorMessage
         size="lg"
-        title="Could not load your classrooms"
+        title="Could not load this classroom"
         message={
-          classroomsQuery.error instanceof Error
-            ? classroomsQuery.error.message
+          classroomQuery.error instanceof Error
+            ? classroomQuery.error.message
             : 'Unknown error'
         }
-        onRetry={() => void classroomsQuery.refetch()}
+        onRetry={() => void classroomQuery.refetch()}
       />
     )
+  }
+
+  if (!classroomId || classroomQuery.data?.id !== classroomId ||
+      (isEdit && assignmentQuery.data?.classroomId !== classroomId)) {
+    return <ErrorMessage message="Assignment unavailable in this classroom." />
   }
 
   const submit = (publish: boolean) =>
     handleSubmit((values) => mutation.mutate({ ...values, publish }))()
 
-  const watchedClassroom = watch('classroomId')
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <BackButton onClick={() => navigate('/teacher/assignments')} />
+          <BackButton onClick={() => navigate(classroomPath)} />
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
             {isEdit ? 'Edit assignment' : 'New assignment'}
           </h1>
@@ -240,19 +224,10 @@ export default function CreateAssignment() {
           <ErrorMessage message={getErrorMessage(mutation.error)} />
         ) : null}
 
-        {!isEdit ? (
-          <Select
-            label="Classroom"
-            placeholder={
-              classroomOptions.length === 0 ? 'No classrooms yet' : 'Choose a classroom'
-            }
-            error={errors.classroomId?.message}
-            options={classroomOptions}
-            required
-            {...register('classroomId')}
-          />
-        ) : null}
 
+        <p className="rounded-lg bg-primary-50 px-4 py-3 text-sm font-medium text-primary-800">
+          Classroom: {classroomQuery.data.className}
+        </p>
         <Input
           label="Title"
           placeholder="Photosynthesis lab report"
@@ -322,7 +297,6 @@ export default function CreateAssignment() {
                 variant="secondary"
                 onClick={() => submit(false)}
                 loading={mutation.isPending}
-                disabled={classroomOptions.length === 0}
                 leftIcon={<Save className="h-4 w-4" aria-hidden="true" />}
               >
                 Save as Draft
@@ -331,7 +305,6 @@ export default function CreateAssignment() {
                 type="button"
                 onClick={() => submit(true)}
                 loading={mutation.isPending}
-                disabled={!watchedClassroom || classroomOptions.length === 0}
                 leftIcon={<Send className="h-4 w-4" aria-hidden="true" />}
               >
                 Save and Publish
@@ -340,11 +313,6 @@ export default function CreateAssignment() {
           )}
         </div>
 
-        {!isEdit && classroomOptions.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            Create a classroom first — an assignment always belongs to one.
-          </p>
-        ) : null}
       </form>
 
       {mutation.isSuccess ? (
@@ -366,7 +334,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
       leftIcon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
       onClick={onClick}
     >
-      Back to assignments
+      Back to classroom
     </Button>
   )
 }

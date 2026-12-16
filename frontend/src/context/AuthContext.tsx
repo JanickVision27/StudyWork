@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -61,6 +62,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
+  const cache = useQueryClient()
   const initial = readSession()
 
   const [user, setUser] = useState<UserResponse | null>(initial?.user ?? null)
@@ -81,12 +83,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const clearAuthState = useCallback((expired: boolean) => {
+    cache.clear()
     clearSession()
     setUser(null)
     setToken(null)
     setStatus('unauthenticated')
     if (expired) setSessionExpired(true)
-  }, [])
+  }, [cache])
 
   /** Re-validate the persisted token against the backend. */
   const refreshUser = useCallback(async (): Promise<UserResponse | null> => {
