@@ -66,6 +66,21 @@ class SchemaValidationTest {
                         .isEqualTo(Boolean.TRUE));
     }
 
+    @Test
+    void reminderColumnsHaveNonNullableDefaults() {
+        var columns = jdbcTemplate.queryForList("""
+                SELECT column_name, column_default, is_nullable
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'study_tasks'
+                  AND column_name IN ('reminder_type', 'reminder_sent')
+                """);
+        assertThat(columns).hasSize(2).allSatisfy(column -> {
+            assertThat(column.get("is_nullable")).isEqualTo("NO");
+            String expected = "reminder_type".equals(column.get("column_name")) ? "'NONE'" : "FALSE";
+            assertThat(String.valueOf(column.get("column_default"))).isEqualToIgnoringCase(expected);
+        });
+    }
+
     /**
      * Schema status: all 12 domain tables exist in information_schema.
      * Prints the exact list for the report.
