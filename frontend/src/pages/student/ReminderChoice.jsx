@@ -1,3 +1,5 @@
+import React from 'react';
+
 export default function ReminderChoice({value, onChange}) {
   return <label className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
     In-app reminders for all tasks
