@@ -1,4 +1,5 @@
-import ReminderChoice from "./ReminderChoice.jsx"
+import ReminderChoice, { SavedReminder } from './ReminderChoice'
+import { withDraftReminders } from './draftReminders'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -480,7 +481,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const mutation = useMutation({
     mutationFn: (payload: PlannerGeneratePayload) => plannerService.generate(payload),
     onSuccess: (value) => {
-      setDraft(value)
+      setDraft(withDraftReminders(value))
       setChatMessages([])
       setEditTarget(null)
       toast.success('Draft ready — review it, then approve.')
@@ -523,17 +524,16 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const chatMutation = useMutation({
     mutationFn: (message: string) => plannerService.modify(draft!, message),
     onSuccess: (result, message) => {
-      setDraft(result.draft)
+      setDraft(withDraftReminders(result.draft, draft))
       setEditTarget(null)
       setChatMessages((history) => [...history, { from: 'you', text: message }, { from: 'ai', text: result.assistantMessage }])
       setChatText('')
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
-  const [reminderType, setReminderType] = useState("NONE")
   const approveMutation = useMutation({
-    mutationFn: () => plannerService.approve(Object.assign({}, draft!, { reminderType })),
-    onSuccess: async () => { setReminderType("NONE"); setDraft(null); await onSaved(); await toast.success('Plan approved and synced to your calendar') },
+    mutationFn: () => plannerService.approve(draft!),
+    onSuccess: async () => { setDraft(null); await onSaved(); await toast.success('Plan approved and synced to your calendar') },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
 
@@ -548,6 +548,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
       if (!value) return value
       const task: PlannerTaskDraft = {
         title: 'New study subtask',
+        reminderType: 'NONE',
         description: '',
         priority: 'MEDIUM',
         durationMinutes: 30,
@@ -832,9 +833,9 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
                       {day.tasks.map((task, taskIndex) => (
                         <li
                           key={`${task.title}-${taskIndex}`}
-                          className="flex items-start gap-3 px-4 py-3"
+                          className="flex flex-col items-start sm:flex-row gap-3 px-4 py-3"
                         >
-                          <div className="min-w-0 flex-1">
+                          <div className="min-w-0 break-words sm:flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <p className="text-sm font-bold text-slate-900">
                                 {task.title}
@@ -844,6 +845,8 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
                                 <Timer className="h-3 w-3" aria-hidden="true" />
                                 {formatTaskDuration(task.durationMinutes)}
                               </span>
+                              <ReminderChoice title={task.title} value={task.reminderType} disabled={approveMutation.isPending || chatMutation.isPending}
+                                onChange={(reminderType: PlannerTaskDraft['reminderType']) => changeTask(dayIndex, taskIndex, { reminderType })} />
                             </div>
                             {task.description ? (
                               <p className="mt-1 text-xs leading-5 text-slate-500">
@@ -964,7 +967,6 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
 
           {/* ---- Footer actions ---- */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-            <ReminderChoice value={reminderType} onChange={setReminderType} />
             <p className="text-xs text-slate-400">
               Nothing is scheduled until you approve — the draft stays yours.
             </p>
@@ -1238,6 +1240,7 @@ function DraftReviewCard({
                           {formatDuration(item.allocatedHours)}
                         </span>
                       </p>
+                      <SavedReminder item={item} />
                       {item.aiReason ? (
                         <p className="mt-0.5 text-xs leading-5 text-slate-500">
                           {item.aiReason}
@@ -1275,6 +1278,7 @@ function ApprovedPlanTracker({
     {
       status?: string
       priority?: string
+      description?: string | null
       dueDate?: string | null
       estimatedHours?: number
       guideSteps?: string[] | null
@@ -1475,6 +1479,8 @@ function ApprovedPlanTracker({
                               {formatDuration(item.allocatedHours)}
                             </span>
                           </div>
+                          {task?.description && <p className="mt-1 break-words text-xs leading-5 text-slate-600">{task.description}</p>}
+                          <SavedReminder item={item} />
                           {item.aiReason ? (
                             <p className="mt-1 text-xs leading-5 text-slate-500">
                               {item.aiReason}

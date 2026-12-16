@@ -1,5 +1,6 @@
 package com.studywork.dto.response;
 
+import com.studywork.enums.ReminderType;
 import com.studywork.entity.StudyTask;
 
 import java.math.BigDecimal;
@@ -10,6 +11,8 @@ import java.util.UUID;
 
 /** Study task representation (never exposes other students' data). */
 public class StudyTaskResponse {
+    private ReminderType reminderType;
+    public ReminderType getReminderType() { return reminderType; }
 
     private UUID id;
     private String title;
@@ -35,6 +38,7 @@ public class StudyTaskResponse {
     /** Maps a {@link StudyTask} to its DTO (DTO-only policy). */
     public static StudyTaskResponse from(StudyTask task) {
         StudyTaskResponse dto = new StudyTaskResponse();
+        dto.reminderType = task.getReminderType();
         dto.id = task.getId();
         dto.title = task.getTitle();
         dto.description = task.getDescription();

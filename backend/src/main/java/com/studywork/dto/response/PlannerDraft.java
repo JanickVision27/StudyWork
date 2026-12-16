@@ -42,6 +42,9 @@ public class PlannerDraft {
     }
 
     public static class PlannerTask {
+        private ReminderType reminderType;
+        public ReminderType getReminderType() { return reminderType; }
+        public void setReminderType(ReminderType value) { reminderType = value; }
         private String title;
         private String description;
         private StudyTaskPriority priority = StudyTaskPriority.MEDIUM;

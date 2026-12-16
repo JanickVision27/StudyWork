@@ -1,3 +1,4 @@
+export type ReminderType = "NONE" | "SAME_DAY" | "DAY_BEFORE"
 /**
  * Study-task types — `StudyTaskController`
  * (see `docs/api-integration.md` §7.6).
@@ -17,6 +18,7 @@ export type StudyTaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 
 /** GET /study-tasks/… (backend `StudyTaskResponse`). */
 export interface StudyTaskResponse {
+  reminderType?: ReminderType
   id: string
   title: string
   description?: string | null
@@ -47,6 +49,7 @@ export interface CreateStudyTaskRequest {
 
 /** PUT /study-tasks/{id} (backend `UpdateStudyTaskRequest`) — all optional. */
 export interface UpdateStudyTaskRequest {
+  reminderType?: ReminderType
   title?: string
   description?: string
   priority?: StudyTaskPriority

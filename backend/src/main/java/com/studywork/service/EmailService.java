@@ -9,6 +9,13 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 
@@ -26,7 +33,19 @@ public class EmailService {
                         @Value("${brevo.sender-email:}") String senderEmail,
                         @Value("${brevo.sender-name:StudyWork}") String senderName,
                         @Value("${app.frontend.url:http://localhost:5173}") String frontendUrl) {
-        this.client = RestClient.builder().baseUrl("https://api.brevo.com/v3/smtp/email").build();
+        this(apiKey, senderEmail, senderName, frontendUrl, builder());
+    }
+
+    private static RestClient.Builder builder() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(10000);
+        return RestClient.builder().requestFactory(factory);
+    }
+
+    EmailService(String apiKey, String senderEmail, String senderName, String frontendUrl,
+                 RestClient.Builder builder) {
+        this.client = builder.baseUrl("https://api.brevo.com/v3/smtp/email").build();
         this.apiKey = apiKey;
         this.senderEmail = senderEmail;
         this.senderName = senderName;
@@ -57,7 +76,7 @@ public class EmailService {
                 <p style="margin:13px 0 0;color:#475569;font-size:12px">&#9201; Valid for 10 minutes. Do not share this code with anyone.</p></div>
                 <div style="margin-top:22px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;color:#475569;font-size:13px;line-height:1.6">&#128274; If you did not request this verification, you can safely ignore this email.</div>
                 </td></tr><tr><td style="padding:20px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;color:#64748b;font-size:11px;line-height:1.7">
-                StudyWork Academic Assignment Platform &bull; TalentSprint<br>This is an automated security message. Please do not reply directly to this email.</td></tr>
+                StudyWork Academic Assignment Platform &bull; TalentSprint<br>This is an automated message. Please do not reply directly to this email.</td></tr>
                 </table></td></tr></table></body></html>
                 """.replace("{{name}}", escape(name)).replace("{{otp}}", escape(spacedOtp));
         send(toEmail, "Verify your StudyWork email", html);
@@ -189,7 +208,7 @@ public class EmailService {
                 <tr><td class="pad" style="padding:36px 40px 28px"><h1 style="margin:0 0 18px;font-size:25px;line-height:1.25;color:#0f172a">HEADING</h1>
                 BODY
                 </td></tr><tr><td style="padding:20px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;color:#64748b;font-size:11px;line-height:1.7">
-                StudyWork Academic Assignment Platform &bull; TalentSprint<br>This is an automated security message. Please do not reply directly to this email.</td></tr>
+                StudyWork Academic Assignment Platform &bull; TalentSprint<br>This is an automated message. Please do not reply directly to this email.</td></tr>
                 </table></td></tr></table></body></html>
                 """;
         return html.replace("HEADING", heading).replace("BODY", filled);
@@ -199,18 +218,50 @@ public class EmailService {
         return email == null ? "" : email;
     }
 
+    public enum Delivery { ACCEPTED, RETRY, STOP }
+
+    // Synchronous: the scheduler needs the provider result before acknowledging delivery.
+    public Delivery sendStudyTaskReminder(String to, String title, LocalDate date,
+                                          BigDecimal hours, UUID key) {
+        if (to == null || !to.matches("[^\\s@,;<>]+@[^\\s@,;<>]+\\.[^\\s@,;<>]+")) {
+            return Delivery.STOP;
+        }
+        String duration = hours != null && hours.signum() > 0
+                ? "<p>Duration: " + hours.multiply(BigDecimal.valueOf(60)).setScale(0, RoundingMode.HALF_UP)
+                    + " minutes</p>" : "";
+        String link = frontendUrl.replaceFirst("/+$", "") + "/student/plans";
+        String html = shell("Study task reminder", "<p><strong>" + escape(title)
+                + "</strong></p><p>Scheduled for " + date + "</p>" + duration
+                + "<p><a href=\"" + escape(link) + "\">Open your study planner</a></p>");
+        return send(to, "StudyWork study reminder for " + date, html, key);
+    }
+
     private void send(String to, String subject, String html) {
-        if (apiKey.isBlank() || senderEmail.isBlank()) {
-            log.warn("Brevo is not configured; email to {} was not sent", to);
-            return;
+        send(to, subject, html, null);
+    }
+
+    private Delivery send(String to, String subject, String html, UUID key) {
+        if (apiKey == null || apiKey.isBlank() || senderEmail == null || senderEmail.isBlank()) {
+            log.warn("Brevo is not configured; email not sent");
+            return Delivery.RETRY;
         }
         try {
-            client.post().header("api-key", apiKey).contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("sender", Map.of("name", senderName, "email", senderEmail),
-                            "to", List.of(Map.of("email", to)), "subject", subject, "htmlContent", html))
-                    .retrieve().toBodilessEntity();
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("sender", Map.of("name", senderName, "email", senderEmail));
+            payload.put("to", List.of(Map.of("email", to)));
+            payload.put("subject", subject);
+            payload.put("htmlContent", html);
+            if (key != null) payload.put("headers", Map.of("idempotencyKey", key.toString()));
+            var response = client.post().header("api-key", apiKey).contentType(MediaType.APPLICATION_JSON)
+                    .body(payload).retrieve().toBodilessEntity();
+            return response.getStatusCode().is2xxSuccessful() ? Delivery.ACCEPTED : Delivery.STOP;
+        } catch (RestClientResponseException ex) {
+            int status = ex.getStatusCode().value();
+            log.warn("Brevo rejected email: HTTP {}", status);
+            return status == 408 || status == 429 || status >= 500 ? Delivery.RETRY : Delivery.STOP;
         } catch (Exception ex) {
-            log.warn("Brevo email delivery failed for {}: {}", to, ex.getMessage());
+            log.warn("Brevo delivery failed: {}", ex.getClass().getSimpleName());
+            return Delivery.RETRY;
         }
     }
 

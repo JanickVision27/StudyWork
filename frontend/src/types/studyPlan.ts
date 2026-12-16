@@ -1,3 +1,4 @@
+import type { ReminderType } from "./studyTask"
 /**
  * AI study-plan types — `AiController` (plan workflow)
  * (see `docs/api-integration.md` §7.8).
@@ -8,6 +9,7 @@ export type StudyPlanStatus = 'DRAFT' | 'APPROVED' | 'ARCHIVED'
 
 /** One scheduled task row (backend `StudyPlanItemResponse`). */
 export interface StudyPlanItemResponse {
+  reminderType?: ReminderType
   taskId: string
   taskTitle: string
   /** `LocalDate` → `YYYY-MM-DD`. */

@@ -1,5 +1,6 @@
 package com.studywork.dto.response;
 
+import com.studywork.enums.ReminderType;
 import com.studywork.entity.StudyPlanItem;
 
 import java.math.BigDecimal;
@@ -8,6 +9,8 @@ import java.util.UUID;
 
 /** One scheduled item of a study plan. */
 public class StudyPlanItemResponse {
+    private ReminderType reminderType;
+    public ReminderType getReminderType() { return reminderType; }
 
     private UUID taskId;
     private String taskTitle;
@@ -22,6 +25,7 @@ public class StudyPlanItemResponse {
     public static StudyPlanItemResponse from(StudyPlanItem item) {
         StudyPlanItemResponse dto = new StudyPlanItemResponse();
         if (item.getStudyTask() != null) {
+            dto.reminderType = item.getStudyTask().getReminderType();
             dto.taskId = item.getStudyTask().getId();
             dto.taskTitle = item.getStudyTask().getTitle();
         }

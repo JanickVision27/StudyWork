@@ -428,7 +428,8 @@ public class PlannerService {
                 StudyTask task = new StudyTask(); task.setStudent(student); task.setAssignment(assignment);
                 task.setTitle(suggested.getTitle().trim()); task.setDescription(suggested.getDescription());
                 task.setPriority(suggested.getPriority()); task.setStatus(StudyTaskStatus.TODO);
-                task.setReminderType(draft.getReminderType());
+                task.setReminderType(suggested.getReminderType() == null
+                        ? draft.getReminderType() : suggested.getReminderType());
                 task.setGuideSteps(joinGuideSteps(suggested.getGuideSteps()));
                 task.setEstimatedHours(BigDecimal.valueOf(suggested.getDurationMinutes()).divide(BigDecimal.valueOf(60), 2, java.math.RoundingMode.HALF_UP));
                 task.setDueDate(day.getDate().atStartOfDay()); task = tasks.save(task);

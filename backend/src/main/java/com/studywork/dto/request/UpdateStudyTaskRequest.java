@@ -1,5 +1,6 @@
 package com.studywork.dto.request;
 
+import com.studywork.enums.ReminderType;
 import com.studywork.enums.StudyTaskPriority;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
@@ -13,6 +14,9 @@ import java.time.LocalDateTime;
  * assignmentId by design).
  */
 public class UpdateStudyTaskRequest {
+    private ReminderType reminderType;
+    public void setReminderType(ReminderType value) { reminderType = value; }
+    public ReminderType getReminderType() { return reminderType; }
 
     @Size(max = 255, message = "Title must be at most 255 characters")
     private String title;
