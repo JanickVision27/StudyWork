@@ -1,175 +1,18 @@
 {
   "planHash": "eb167e3aa3c0af0ede865e6e82cabd049b02f7ab25c19a860fad280e8d4ed355",
   "phase": "standalone",
-  "recordedAtUtc": "2026-12-12T14:14:03.8209889Z",
+  "recordedAtUtc": "2026-12-16T05:14:34.9229776Z",
   "retryCount": 0,
   "resetBaseline": false,
-  "complete": true,
+  "complete": false,
+  "runningStep": "playwright-full-audit",
+  "partialOutput": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E studywork-frontend@0.0.0 test:e2e\r\n\u003E playwright test --reporter=list\r\n\r\n\r\nRunning 5 tests using 1 worker\r\n\r\n  ok 1 e2e\\full-audit.spec.js:62:1 \u203A registration displays the Brevo OTP verification screen after registration succeeds (1.7s)\r\n  x  2 e2e\\full-audit.spec.js:83:1 \u203A profile avatar loads and profile details save with the India country code (10.7s)\r\n  x  3 e2e\\full-audit.spec.js:150:1 \u203A teacher creates a classroom and a ZIP-format assignment (1.0m)\r\n  x  4 e2e\\full-audit.spec.js:219:1 \u203A student joins a classroom and submits a ZIP file (1.0m)\r\n",
+  "cleanupCompleted": true,
   "result": {
-    "setupSucceeded": true,
+    "setupSucceeded": false,
     "setupDurationMs": 0,
     "setupFailureOutput": null,
-    "assertions": [
-      {
-        "name": "frontend-build",
-        "kind": "process",
-        "verificationMethod": "exit-code",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E studywork-frontend@0.0.0 build\r\n\u003E tsc -b \u0026\u0026 vite build --configLoader native\r\n\r\n\u001B[36mvite v7.3.8 \u001B[32mbuilding client environment for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useQueries.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useQueries.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useQuery.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useQuery.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/QueryClientProvider.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/QueryClientProvider.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/QueryErrorResetBoundary.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/QueryErrorResetBoundary.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/HydrationBoundary.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/HydrationBoundary.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useMutationState.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useMutationState.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useIsFetching.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useIsFetching.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useMutation.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useMutation.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/IsRestoringProvider.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/IsRestoringProvider.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useInfiniteQuery.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useInfiniteQuery.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useSuspenseQuery.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useSuspenseQuery.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useSuspenseQueries.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useSuspenseQueries.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useSuspenseInfiniteQuery.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useSuspenseInfiniteQuery.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/errorBoundaryUtils.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/errorBoundaryUtils.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/@tanstack/react-query/build/modern/useBaseQuery.js (1:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/@tanstack/react-query/build/modern/useBaseQuery.js\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_modules/lucide-react/dist/esm/context.mjs (2:0): Module level directives cause errors when bundled, \u0022use client\u0022 in \u0022node_modules/lucide-react/dist/esm/context.mjs\u0022 was ignored.\u001B[39m\r\n\u001B[33mnode_module\n\u2026[truncated]",
-        "durationMs": 7662
-      },
-      {
-        "name": "tests-pass",
-        "kind": "process",
-        "verificationMethod": "test-results",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E studywork-frontend@0.0.0 test:run\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.2 C:/Users/vicky/Personal/Talent Sprint/StudyWork/frontend\r\n\r\n\r\n Test Files  5 passed (5)\r\n      Tests  28 passed (28)\r\n   Start at  19:43:39\r\n   Duration  7.99s (tests 54%, environment 23%, setup 11%, import 9%, transform 3%)\r\n\r\n",
-        "durationMs": 9039,
-        "testResults": {
-          "testFramework": "vitest",
-          "runnerDetectedFrom": "package_json",
-          "testsTotal": 28,
-          "testsPassed": 28,
-          "testsFailed": 0,
-          "testsSkipped": 0,
-          "parseFailed": false
-        }
-      },
-      {
-        "name": "playwright-full-audit",
-        "kind": "process",
-        "verificationMethod": "exit-code",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E studywork-frontend@0.0.0 test:e2e\r\n\u003E playwright test --reporter=list\r\n\r\n\r\nRunning 5 tests using 1 worker\r\n\r\n  ok 1 e2e\\full-audit.spec.js:62:1 \u203A registration displays the Brevo OTP verification screen after registration succeeds (1.5s)\r\n  ok 2 e2e\\full-audit.spec.js:83:1 \u203A profile avatar loads and profile details save with the India country code (2.1s)\r\n  ok 3 e2e\\full-audit.spec.js:150:1 \u203A teacher creates a classroom and a ZIP-format assignment (3.3s)\r\n  ok 4 e2e\\full-audit.spec.js:219:1 \u203A student joins a classroom and submits a ZIP file (3.4s)\r\n  ok 5 e2e\\full-audit.spec.js:309:1 \u203A AI planner generates and edits a plan, syncs it to the calendar, and toggles completion (2.6s)\r\n\r\n  5 passed (14.4s)\r\n",
-        "durationMs": 15570
-      },
-      {
-        "name": "dev-server-home-200",
-        "kind": "http-probe",
-        "verificationMethod": "http-status",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": null,
-        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\r\n\u003Chtml lang=\u0022en\u0022\u003E\r\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\r\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\r\n    \u003Clink rel=\u0022icon\u0022 type=\u0022image/svg\u002Bxml\u0022 href=\u0022/favicon.svg\u0022 /\u003E\r\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\r\n    \u003Ctitle\u003EStudyWork\u003C/title\u003E\r\n  \u003C/head\u003E\r\n  \u003Cbody\u003E\r\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\r\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.tsx?t=1797084775864\u0022\u003E\u003C/script\u003E\r\n  \u003C/body\u003E\r\n\u003C/html\u003E\r\n",
-        "durationMs": 427
-      }
-    ],
-    "executions": [
-      {
-        "source": "frontend-build",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
-        "args": [
-          "run",
-          "build"
-        ],
-        "cwd": "C:\\Users\\vicky\\Personal\\Talent Sprint\\StudyWork\\frontend",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32",
-        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
-        "nodeVersion": "v24.22.1",
-        "packageManager": "npm",
-        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
-        "packageManagerVersion": "11.19.1",
-        "cleanup": {
-          "RootProcessId": 8636,
-          "Completed": true,
-          "ProcessesObserved": 12,
-          "ProcessesTerminated": 0,
-          "Failure": null
-        }
-      },
-      {
-        "source": "tests-pass",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
-        "args": [
-          "run",
-          "test:run"
-        ],
-        "cwd": "C:\\Users\\vicky\\Personal\\Talent Sprint\\StudyWork\\frontend",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32",
-        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
-        "nodeVersion": "v24.22.1",
-        "packageManager": "npm",
-        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
-        "packageManagerVersion": "11.19.1",
-        "cleanup": {
-          "RootProcessId": 21672,
-          "Completed": true,
-          "ProcessesObserved": 16,
-          "ProcessesTerminated": 1,
-          "Failure": null
-        }
-      },
-      {
-        "source": "playwright-full-audit",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
-        "args": [
-          "run",
-          "test:e2e",
-          "--",
-          "--reporter=list"
-        ],
-        "cwd": "C:\\Users\\vicky\\Personal\\Talent Sprint\\StudyWork\\frontend",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32",
-        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
-        "nodeVersion": "v24.22.1",
-        "packageManager": "npm",
-        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
-        "packageManagerVersion": "11.19.1",
-        "cleanup": {
-          "RootProcessId": 12440,
-          "Completed": true,
-          "ProcessesObserved": 16,
-          "ProcessesTerminated": 1,
-          "Failure": null
-        }
-      },
-      {
-        "source": "dev-server-home-200",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
-        "args": [
-          "run",
-          "dev",
-          "--",
-          "--host",
-          "127.0.0.1"
-        ],
-        "cwd": "C:\\Users\\vicky\\Personal\\Talent Sprint\\StudyWork\\frontend",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32",
-        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
-        "nodeVersion": "v24.22.1",
-        "packageManager": "npm",
-        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
-        "packageManagerVersion": "11.19.1",
-        "cleanup": {
-          "RootProcessId": 6676,
-          "Completed": true,
-          "ProcessesObserved": 5,
-          "ProcessesTerminated": 3,
-          "Failure": null
-        }
-      }
-    ]
+    "assertions": [],
+    "executions": []
   }
 }
