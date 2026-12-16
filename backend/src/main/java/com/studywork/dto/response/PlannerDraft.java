@@ -1,4 +1,5 @@
 package com.studywork.dto.response;
+import com.studywork.enums.ReminderType;
 
 import com.studywork.enums.StudyTaskPriority;
 import java.math.BigDecimal;
@@ -8,6 +9,10 @@ import java.util.List;
 import java.util.UUID;
 
 public class PlannerDraft {
+    private ReminderType reminderType = ReminderType.NONE;
+    public ReminderType getReminderType() { return reminderType; }
+    public void setReminderType(ReminderType value) { reminderType = value == null ? ReminderType.NONE : value; }
+
     private UUID assignmentId;
     private String assignmentTitle;
     private LocalDate startDate;

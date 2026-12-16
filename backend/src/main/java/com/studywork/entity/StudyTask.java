@@ -1,4 +1,5 @@
 package com.studywork.entity;
+import com.studywork.enums.ReminderType;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.studywork.enums.StudyTaskPriority;
@@ -29,6 +30,16 @@ import java.util.UUID;
 @Entity
 @Table(name = "study_tasks")
 public class StudyTask {
+    @Column(name = "reminder_sent")
+    private boolean reminderSent;
+    public boolean isReminderSent() { return reminderSent; }
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reminder_type", length = 20)
+    private ReminderType reminderType = ReminderType.NONE;
+    public ReminderType getReminderType() { return reminderType; }
+    public void setReminderType(ReminderType value) { reminderType = value == null ? ReminderType.NONE : value; }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
