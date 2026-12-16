@@ -1,4 +1,3 @@
-import StudentGuideModal from "./StudentGuideModal.jsx"
 import { GraduationCap, LogOut } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
@@ -105,7 +104,6 @@ export function NavLinks({
           </li>
         )
       })}
-      {role === "STUDENT" && <li><StudentGuideModal collapsed={collapsed} /></li>}
     </ul>
   )
 }

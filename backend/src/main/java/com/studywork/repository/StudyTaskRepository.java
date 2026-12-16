@@ -2,6 +2,8 @@ package com.studywork.repository;
 
 import com.studywork.entity.StudyTask;
 import com.studywork.enums.StudyTaskStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -9,10 +11,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface StudyTaskRepository
         extends JpaRepository<StudyTask, UUID>, JpaSpecificationExecutor<StudyTask> {
+
+    // Serialize preference/date edits with the scheduler's atomic claim.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<StudyTask> findByIdAndStudentId(UUID id, UUID studentId);
 
     List<StudyTask> findByStudentId(UUID studentId);
 

@@ -1,57 +1,90 @@
 import React, { useRef, useState } from 'react'
-import { HelpCircle, X } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { BookOpen, CalendarDays, ClipboardList, HelpCircle, School, Search, Sparkles, X } from 'lucide-react'
 
 const topics = [
-  ['📝 Submitting Assignments', 'Submit',
-    'Open Assignments, choose your assignment and check the deadline and submission format.',
-    'TEXT: type your answer in the editor. FILE_UPLOAD: select a ZIP under 50 MB. For BOTH, enter your text and attach the ZIP.',
-    'Submit once and wait for confirmation. Open My Submissions and check the status and timestamp as your receipt.'],
-  ['📊 Viewing Marks & AI Evaluation', 'My Submissions',
-    'Open My Submissions and select the assignment after your teacher grades it.',
-    'Check your marks and read the teacher comments for changes to make.',
-    'When available, open AI Code Evaluation and compare each rubric score with its feedback.'],
-  ['🧠 AI Study Planner', '✨ Generate',
-    'Select a classroom assignment or choose Custom Subject / Self-Study and enter your topic. Set your dates and daily hours, then Generate.',
-    'Use Tweak with AI to request changes like “Limit sessions to 30 minutes, prioritize practice and add a revision day.”',
-    'Review the draft, choose optional reminders and approve. Expand 📖 How to do this task for detailed instructions.'],
-  ['📅 Study Calendar & Task Tracking', 'Study Calendar',
-    'Choose a date to see deadlines and study sessions.',
-    '🔴 Red: assignment deadlines. 🔵 Blue: scheduled study tasks. 🟢 Green: completed tasks.',
-    'Check off finished tasks in the planner. The progress bar shows the share of tasks you have completed.'],
-  ['🏫 Joining Classrooms', 'Join Classroom',
-    'Ask your teacher for the 6-character Join Code.',
-    'Go to My Classrooms and select Join Classroom.',
-    'Enter the code, confirm and check your classroom list.'],
+  { route: 'assignments', icon: ClipboardList, title: 'Submitting assignments', steps: [
+    ['Check the brief', 'Open Assignments and check the deadline and required format.'],
+    ['Prepare your answer', 'For TEXT, type in the editor. For FILE_UPLOAD, attach a ZIP under 50 MB. For BOTH, include text and a ZIP.'],
+    ['Confirm receipt', 'Submit once, wait for confirmation and check the status and timestamp in My Submissions.'],
+  ] },
+  { route: 'submissions', icon: BookOpen, title: 'Viewing marks and feedback', steps: [
+    ['Find your work', 'Open My Submissions and select the graded assignment.'],
+    ['Review your grade', 'Compare your marks with the maximum and read the teacher comments.'],
+    ['Explore AI Code Evaluation', 'When available, review the rubric scores and use the feedback to identify what to improve.'],
+  ] },
+  { route: 'plans', icon: Sparkles, title: 'AI Study Planner', steps: [
+    ['Generate a draft', 'Choose a classroom assignment or Custom Subject / Self-Study. Set dates and daily hours, then select Generate.'],
+    ['Tweak with AI', 'Try “Limit sessions to 30 minutes, prioritize practice and add a revision day.”'],
+    ['Set reminders and approve', 'Use each task’s bell for in-app and email reminders on the task day or one day before. Approve to save your choices.'],
+    ['Start a task', 'Expand How to do this task for instructions. You can still change its reminder in the tracker.'],
+  ] },
+  { route: 'calendar', icon: CalendarDays, title: 'Study Calendar', steps: [
+    ['Pick a day', 'Select a date to see deadlines and study sessions.'],
+    ['Read the colors', 'Red marks assignment deadlines, blue marks scheduled tasks and green marks completed tasks.'],
+    ['Track progress', 'Check off finished tasks in the planner to update your progress bar.'],
+  ] },
+  { route: 'classrooms', icon: School, title: 'Joining classrooms', steps: [
+    ['Get your code', 'Ask your teacher for the 6-character Join Code.'],
+    ['Open My Classrooms', 'Select Join Classroom and enter the code.'],
+    ['Confirm', 'Join and check that the class appears in your list.'],
+  ] },
 ]
 
-export default function StudentGuideModal({ compact = false, collapsed = false }) {
+export default function StudentGuideModal() {
   const dialog = useRef(null)
-  const [query, search] = useState('')
+  const search = useRef(null)
+  const trigger = useRef(null)
+  const { pathname } = useLocation()
+  const [query, setQuery] = useState('')
   const [selected, select] = useState(topics[0])
-  const matches = topics.filter(topic => topic.join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const matches = topics.filter(({ title, steps }) =>
+    [title, ...steps.flat()].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const active = matches.includes(selected) ? selected : matches[0]
+
+  function open() {
+    const page = pathname.split('/')[2]
+    select(topics.find(topic => topic.route === (page === 'tasks' ? 'calendar' : page)) ?? topics[0])
+    setQuery('')
+    dialog.current.showModal()
+    dialog.current.scrollTop = 0
+    search.current.focus()
+  }
+
   return <>
-    <button type="button" title="Student Guide & Help" aria-label="Student Guide & Help" onClick={() => dialog.current.showModal()}
-      className="flex items-center gap-3 rounded-lg p-2 text-sm font-medium text-slate-600 hover:bg-indigo-50">
-      <HelpCircle size={20}/>{!compact && <span className={collapsed ? "hidden lg:block" : ""}>Student Guide & Help</span>}
+    <button ref={trigger} type="button" title="Student Guide & Help" aria-label="Student Guide & Help"
+      aria-haspopup="dialog" onClick={open} className="rounded-full p-2 text-slate-600 hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-primary-500">
+      <HelpCircle size={20} />
     </button>
-    <dialog ref={dialog} aria-label="Student Guide & Help" className="m-auto max-h-[90dvh] w-[94vw] max-w-3xl rounded-2xl bg-white p-5 text-left text-sm text-slate-700 shadow-xl backdrop:bg-slate-900/50">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">Student Guide & Help</h2>
-        <button type="button" aria-label="Close guide" onClick={() => dialog.current.close()}><X/></button>
-      </div>
-      <input type="search" aria-label="Search guide" placeholder="Search topics or steps…" className="my-4 w-full rounded-xl border border-slate-200 p-3" value={query} onChange={e => search(e.target.value)}/>
-      {active ? <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
-        <div className="flex gap-1 overflow-x-auto sm:flex-col">
-          {matches.map(topic => <button type="button" key={topic[0]} aria-pressed={active === topic} onClick={() => select(topic)}
-            className="shrink-0 rounded-xl p-3 text-left transition-colors hover:bg-slate-100 aria-pressed:bg-indigo-100 aria-pressed:text-indigo-900">{topic[0]}</button>)}
+    <dialog ref={dialog} aria-labelledby="guide-heading" onClose={() => trigger.current.focus()}
+      className="m-auto max-h-[90dvh] w-[94vw] max-w-4xl overflow-y-auto rounded-2xl bg-slate-50 text-left text-sm text-slate-700 shadow-xl backdrop:bg-slate-950/50">
+      <div className="sticky top-0 z-10 space-y-4 border-b border-slate-200 bg-white p-4 sm:px-6">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="guide-heading" className="text-lg font-bold text-slate-900">Student Guide & Help</h2>
+          <button type="button" aria-label="Close guide" className="rounded-lg p-2 hover:bg-slate-100" onClick={() => dialog.current.close()}><X size={20}/></button>
         </div>
-        <section aria-live="polite" className="space-y-3 rounded-xl bg-slate-50 p-4">
-          <h3 className="font-bold">{active[0]}</h3>
-          <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs text-indigo-800">Look for {active[1]}</span>
-          {active.slice(2).map((step,i) => <p key={step} className="rounded-lg bg-white p-3 leading-relaxed shadow-sm"><strong className="block text-xs text-indigo-600">Step {i+1}</strong>{step}</p>)}
+        <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 focus-within:ring-2 focus-within:ring-primary-500">
+          <Search size={17} className="text-slate-400"/>
+          <input ref={search} type="search" aria-label="Search guide" placeholder="Search topics or steps…" className="min-w-0 flex-1 py-2.5 outline-none" value={query} onChange={e => setQuery(e.target.value)}/>
+        </label>
+      </div>
+      {active ? <div className="grid gap-5 p-4 sm:grid-cols-[14rem_1fr] sm:p-6">
+        <div className="flex flex-wrap content-start gap-1 sm:flex-col">
+          {matches.map(topic => <button type="button" key={topic.route} aria-pressed={active === topic} onClick={() => select(topic)}
+            className="flex items-center gap-2 rounded-xl p-2 text-left text-xs font-medium transition-colors hover:bg-white aria-pressed:bg-primary-100 aria-pressed:text-primary-800 sm:w-full sm:p-3 sm:text-sm">
+            <topic.icon size={17} className="shrink-0"/>{topic.title}
+          </button>)}
+        </div>
+        <section aria-live="polite">
+          <h3 className="mb-3 text-lg font-bold text-slate-900">{active.title}</h3>
+          <ol className="space-y-3">{active.steps.map(([label, detail], index) =>
+            <li key={label} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-600 text-xs font-bold text-white">{index + 1}</span>
+              <div><strong className="text-slate-900">{label}</strong><p className="mt-1 font-normal leading-relaxed text-slate-600">{detail}</p></div>
+            </li>)}
+          </ol>
         </section>
-      </div> : <p>No matching steps. Try “ZIP” or “grades”.</p>}
+      </div> : <p role="status" className="p-6">No matching steps. Try “ZIP” or “marks”.</p>}
     </dialog>
   </>
 }

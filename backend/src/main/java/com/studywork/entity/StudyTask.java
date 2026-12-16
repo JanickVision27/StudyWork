@@ -28,8 +28,26 @@ import java.util.UUID;
  * Maps to {@code V9__create_study_tasks.sql}.
  */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "study_tasks")
 public class StudyTask {
+    @Column(name = "reminder_email_sent")
+    private boolean reminderEmailSent;
+    @Column(name = "reminder_email_attempts")
+    private int reminderEmailAttempts;
+    @Column(name = "reminder_email_retry_at")
+    private LocalDateTime reminderEmailRetryAt;
+    @Column(name = "reminder_email_key")
+    private UUID reminderEmailKey;
+
+    private void resetReminders() {
+        reminderSent = false;
+        reminderEmailSent = false;
+        reminderEmailAttempts = 0;
+        reminderEmailRetryAt = null;
+        reminderEmailKey = null;
+    }
+
     @Column(name = "reminder_sent")
     private boolean reminderSent;
     public boolean isReminderSent() { return reminderSent; }
@@ -38,7 +56,11 @@ public class StudyTask {
     @Column(name = "reminder_type", length = 20)
     private ReminderType reminderType = ReminderType.NONE;
     public ReminderType getReminderType() { return reminderType; }
-    public void setReminderType(ReminderType value) { reminderType = value == null ? ReminderType.NONE : value; }
+    public void setReminderType(ReminderType value) {
+        ReminderType next = value == null ? ReminderType.NONE : value;
+        if (next != reminderType) resetReminders();
+        reminderType = next;
+    }
 
 
     @Id
@@ -190,6 +212,8 @@ public class StudyTask {
     }
 
     public void setDueDate(LocalDateTime dueDate) {
+        if (!java.util.Objects.equals(this.dueDate == null ? null : this.dueDate.toLocalDate(),
+                dueDate == null ? null : dueDate.toLocalDate())) resetReminders();
         this.dueDate = dueDate;
     }
 

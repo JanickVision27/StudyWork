@@ -137,7 +137,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
 
         {/* Right: notifications + identity + dropdown */}
         <div className="flex shrink-0 items-center gap-3">
-          {role === "STUDENT" && <StudentGuideModal compact />}
+          {role === "STUDENT" && <StudentGuideModal />}
           <NotificationBell />
           <div className="hidden text-right sm:block">
             <p className="max-w-[14rem] truncate text-sm font-medium leading-4 text-slate-900">

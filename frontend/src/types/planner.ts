@@ -1,3 +1,4 @@
+import type { ReminderType } from "./studyTask"
 export interface PlannerAssignment {
   id: string
   title: string
@@ -8,6 +9,7 @@ export interface PlannerAssignment {
   maxScore?: number | null
 }
 export interface PlannerTaskDraft {
+  reminderType?: ReminderType
   title: string
   description: string
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'

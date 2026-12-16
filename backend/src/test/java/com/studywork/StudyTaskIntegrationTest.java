@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,6 +32,9 @@ class StudyTaskIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private String studentAToken;
     private String studentBToken;
@@ -162,5 +166,73 @@ class StudyTaskIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(listB, "$.data.content[*].id"))
                 .doesNotContain(taskId);
+    }
+
+    @Test
+    void perTaskRemindersSurviveApprovalAndRespectOwnership() throws Exception {
+        String approved = mockMvc.perform(post("/api/v1/study-plans/approve")
+                        .header("Authorization", "Bearer " + studentAToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"startDate":"2030-05-01","endDate":"2030-05-02","availableHoursPerDay":3,
+                             "reminderType":"DAY_BEFORE","days":[{"date":"2030-05-01","tasks":[
+                               {"title":"Read","guideSteps":["Review"],"reminderType":"SAME_DAY"},
+                               {"title":"Write","guideSteps":["Outline"],"reminderType":"NONE"},
+                               {"title":"Practice","guideSteps":["Solve"]}
+                             ]}]}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].reminderType").value("SAME_DAY"))
+                .andExpect(jsonPath("$.data.items[1].reminderType").value("NONE"))
+                .andExpect(jsonPath("$.data.items[2].reminderType").value("DAY_BEFORE"))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.parse(approved).read("$.data.items[0].taskId", String.class));
+        String path = "/api/v1/study-tasks/" + id;
+        mockMvc.perform(put(path).header("Authorization", "Bearer " + studentBToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reminderType\":\"NONE\"}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put(path).header("Authorization", "Bearer " + studentAToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reminderType\":\"ON_DAY\"}"))
+                .andExpect(status().isBadRequest());
+
+        markDelivered(id);
+        updateReminder(path, "SAME_DAY", "2030-05-01T12:00:00");
+        assertDeliveryState(id, true);
+        updateReminder(path, "DAY_BEFORE", "2030-05-01T12:00:00");
+        assertDeliveryState(id, false);
+        markDelivered(id);
+        updateReminder(path, "DAY_BEFORE", "2030-05-02T12:00:00");
+        assertDeliveryState(id, false);
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + studentAToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reminderType").value("DAY_BEFORE"));
+    }
+
+    private void markDelivered(UUID id) {
+        jdbc.update("""
+                UPDATE study_tasks SET reminder_sent = true, reminder_email_sent = true,
+                    reminder_email_attempts = 2, reminder_email_key = ? WHERE id = ?
+                """, UUID.randomUUID(), id);
+    }
+
+    private void assertDeliveryState(UUID id, boolean sent) {
+        var state = jdbc.queryForMap("""
+                SELECT reminder_sent, reminder_email_sent, reminder_email_attempts, reminder_email_key
+                FROM study_tasks WHERE id = ?
+                """, id);
+        assertThat(state.get("reminder_sent")).isEqualTo(sent);
+        assertThat(state.get("reminder_email_sent")).isEqualTo(sent);
+        assertThat(state.get("reminder_email_attempts")).isEqualTo(sent ? 2 : 0);
+        assertThat(state.get("reminder_email_key") != null).isEqualTo(sent);
+    }
+
+    private void updateReminder(String path, String type, String date) throws Exception {
+        mockMvc.perform(put(path).header("Authorization", "Bearer " + studentAToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"reminderType":"%s","dueDate":"%s"}
+                            """.formatted(type, date)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reminderType").value(type));
     }
 }

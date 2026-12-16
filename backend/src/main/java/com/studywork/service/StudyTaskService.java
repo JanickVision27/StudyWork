@@ -202,8 +202,14 @@ public class StudyTaskService {
     public StudyTaskResponse updateTask(String email, UUID taskId,
                                         UpdateStudyTaskRequest request) {
         User student = requireStudent(email);
-        StudyTask task = requireOwnTask(student, taskId);
+        StudyTask task = request.getReminderType() != null || request.getDueDate() != null
+                ? studyTaskRepository.findByIdAndStudentId(taskId, student.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Study task not found: " + taskId))
+                : requireOwnTask(student, taskId);
 
+        if (request.getReminderType() != null) {
+            task.setReminderType(request.getReminderType());
+        }
         if (request.getTitle() != null && !request.getTitle().isBlank()) {
             task.setTitle(request.getTitle().trim());
         }
