@@ -1,3 +1,4 @@
+import ReminderChoice from "./ReminderChoice.jsx"
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -529,9 +530,10 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
+  const [reminderType, setReminderType] = useState("NONE")
   const approveMutation = useMutation({
-    mutationFn: () => plannerService.approve(draft!),
-    onSuccess: async () => { setDraft(null); await onSaved(); await toast.success('Plan approved and synced to your calendar') },
+    mutationFn: () => plannerService.approve(Object.assign({}, draft!, { reminderType })),
+    onSuccess: async () => { setReminderType("NONE"); setDraft(null); await onSaved(); await toast.success('Plan approved and synced to your calendar') },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
 
@@ -962,6 +964,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
 
           {/* ---- Footer actions ---- */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <ReminderChoice value={reminderType} onChange={setReminderType} />
             <p className="text-xs text-slate-400">
               Nothing is scheduled until you approve — the draft stays yours.
             </p>
