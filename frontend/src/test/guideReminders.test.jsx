@@ -176,3 +176,30 @@ it('refreshes planner options after submitting and retains other assignments', a
   expect(screen.getByRole('option', { name: /Lab/ })).toBeInTheDocument()
   expect(screen.getByLabelText(/Plan type/)).toHaveValue('')
 })
+
+it('keeps personal Java study dates and focus separate from classroom deadlines', async () => {
+  let payload
+  server.use(
+    http.get(`${BASE}/study-plans/assignments`, () => ok([{ id: 'db', title: 'DBMS', dueDate: '2030-05-31T12:00:00' }])),
+    http.post(`${BASE}/study-plans/generate`, async ({ request }) => {
+      payload = await request.json()
+      return new HttpResponse(null, { status: 504 })
+    }),
+  )
+  const user = userEvent.setup()
+  renderStudent(<StudyPlanner/>)
+  const mode = await screen.findByLabelText(/Plan type/)
+  await screen.findByRole('option', { name: /DBMS/ })
+  await user.selectOptions(mode, 'custom')
+  await user.type(screen.getByPlaceholderText(/Operating Systems/), 'Java Programming')
+  await user.type(screen.getByPlaceholderText(/Virtual Memory/), 'Collections and JDBC')
+  const end = screen.getByLabelText(/End date/).value
+  await user.selectOptions(mode, 'db')
+  await waitFor(() => expect(screen.getByLabelText(/End date/)).toHaveValue('2030-05-31'))
+  await user.selectOptions(mode, 'custom')
+  await waitFor(() => expect(screen.getByLabelText(/End date/)).toHaveValue(end))
+  await user.click(screen.getByRole('button', { name: 'Generate AI Study Plan' }))
+  await user.click(await screen.findByRole('button', { name: 'Create starter plan' }))
+  expect(payload).toMatchObject({ assignmentId: null, customSubject: 'Java Programming', customFocus: 'Collections and JDBC', endDate: end })
+  expect(await screen.findByText('Final review: Java Programming')).toBeVisible()
+})

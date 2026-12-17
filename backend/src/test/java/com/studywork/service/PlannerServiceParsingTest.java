@@ -7,7 +7,18 @@ import com.studywork.dto.response.PlannerDraft;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.studywork.ai.GeminiClient;
+import com.studywork.dto.request.PlannerGenerateRequest;
+import com.studywork.entity.User;
+import com.studywork.enums.Role;
+import com.studywork.exception.AiServiceException;
+import com.studywork.repository.UserRepository;
+import org.springframework.http.HttpStatus;
+import java.math.BigDecimal;
+import java.util.Optional;
 import java.time.LocalDate;
+import static org.mockito.Mockito.*;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,6 +32,36 @@ class PlannerServiceParsingTest {
     void setUp() {
         service = new PlannerService(null, new AiResponseParser(mapper), mapper,
                 null, null, null, null, null, null, null);
+    }
+
+    @Test
+    void customPlanUsesOnlyRequestedSubjectAndRejectsTruncatedProviderOutput() {
+        var users = mock(UserRepository.class);
+        var student = new User();
+        student.setRole(Role.STUDENT);
+        String email = "student@example.test";
+        when(users.findByEmail(email)).thenReturn(Optional.of(student));
+        var ai = mock(GeminiClient.class);
+        var planner = new PlannerService(ai, new AiResponseParser(mapper), mapper,
+                users, null, null, null, null, null, null);
+        var request = new PlannerGenerateRequest();
+        request.setCustomSubject("Java Programming");
+        request.setCustomFocus("Collections and JDBC");
+        request.setStartDate(fallbackDate);
+        request.setEndDate(fallbackDate.plusDays(6));
+        request.setAvailableHoursPerDay(BigDecimal.ONE);
+        when(ai.generateContent(anyString(), contains("Collections and JDBC"), eq(true)))
+                .thenReturn("""
+                    {"days":[{"date":"2026-12-14","tasks":[{"title":"Practice lists",
+                     "description":"Build a list","priority":"MEDIUM","durationMinutes":45,
+                     "guideSteps":["Create an ArrayList", "Add an item"]}]}]}
+                    """, "{");
+        var draft = planner.generate(email, request);
+        assertThat(draft.getAssignmentId()).isNull();
+        assertThat(draft.getAssignmentTitle()).isEqualTo("Java Programming");
+        assertThatThrownBy(() -> planner.generate(email, request))
+                .isInstanceOfSatisfying(AiServiceException.class, ex ->
+                        assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY));
     }
 
     @Test

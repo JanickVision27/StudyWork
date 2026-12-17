@@ -7,7 +7,7 @@ export const retryBusyProvider = {
 }
 
 export function providerUnavailable(error) {
-  return [429, 502, 503, 504].includes(getStatus(error)) || error?.code === 'ECONNABORTED'
+  return [429, 502, 503, 504].includes(getStatus(error)) || ['ECONNABORTED', 'ETIMEDOUT', 'ERR_NETWORK'].includes(error?.code)
 }
 
 /** Build an editable, non-AI roadmap. Approval still goes through the regular API.

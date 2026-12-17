@@ -2,6 +2,8 @@ package com.studywork.exception;
 
 import com.studywork.dto.response.ApiResponse;
 import io.jsonwebtoken.JwtException;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -129,6 +131,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthentication(AuthenticationException ex) {
         return build(HttpStatus.UNAUTHORIZED, "Authentication failed", List.of(ex.getMessage()));
+    }
+
+    // The output stream is unusable. Returning an error envelope would fail again.
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleUnwritableResponse(AsyncRequestNotUsableException failure, HttpServletResponse response) {
+        if (failure.getCause() instanceof org.apache.catalina.connector.ClientAbortException) {
+            log.debug("Client disconnected during response delivery");
+        } else {
+            log.warn("Response stream unavailable", failure);
+        }
     }
 
     /**
