@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public class GroqService {
 
     private static final Logger log = LoggerFactory.getLogger(GroqService.class);
-    private static final String FALLBACK_MODEL = "llama-3.3-70b-versatile";
+    private final String fallbackModel;
     private static final Pattern CODE_FENCE = Pattern.compile(
             "(?is)^\\s*```(?:json)?\\s*(.*?)\\s*```\\s*$");
 
@@ -35,9 +35,11 @@ public class GroqService {
     public GroqService(@Value("${groq.api.key:}") String apiKey,
                        @Value("${groq.model:openai/gpt-oss-120b}") String model,
                        @Value("${groq.base-url:https://api.groq.com/openai/v1}") String baseUrl,
+                       @Value("${groq.fallback-model:openai/gpt-oss-20b}") String fallbackModel,
                        ObjectMapper objectMapper) {
         this.apiKey = apiKey;
         this.model = model;
+        this.fallbackModel = fallbackModel.trim();
         this.objectMapper = objectMapper;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(10_000);
@@ -57,15 +59,15 @@ public class GroqService {
 
         try {
             return generateWithModel(prompt, model);
-        } catch (RuntimeException primaryFailure) {
-            if (FALLBACK_MODEL.equalsIgnoreCase(model)) {
+        } catch (AiServiceException primaryFailure) {
+            if (fallbackModel.isEmpty() || fallbackModel.equalsIgnoreCase(model)) {
                 throw primaryFailure;
             }
             log.warn("Groq model failed; trying fallback model: primary={}, fallback={}, cause={}",
-                    model, FALLBACK_MODEL, primaryFailure.getClass().getSimpleName());
+                    model, fallbackModel, primaryFailure.getClass().getSimpleName());
             try {
-                return generateWithModel(prompt, FALLBACK_MODEL);
-            } catch (RuntimeException fallbackFailure) {
+                return generateWithModel(prompt, fallbackModel);
+            } catch (AiServiceException fallbackFailure) {
                 fallbackFailure.addSuppressed(primaryFailure);
                 throw fallbackFailure;
             }
@@ -79,11 +81,7 @@ public class GroqService {
                 .addObject()
                 .put("role", "user")
                 .put("content", prompt);
-        payload.putArray("tools")
-                .addObject()
-                .put("type", "browser_search");
-        payload.put("tool_choice", "auto");
-        payload.put("reasoning_effort", "low");
+        // Both models must support this payload. Planner JSON needs no browser or model-specific tools.
 
         log.info("Groq request: model={}, promptChars={}", requestedModel, prompt.length());
 

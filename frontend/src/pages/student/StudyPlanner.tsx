@@ -970,7 +970,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
                   key={chip.label}
                   type="button"
                   disabled={chatMutation.isPending}
-                  onClick={() => chatMutation.mutate(chip.prompt)}
+                  onClick={() => { setChatText(chip.prompt); chatMutation.mutate(chip.prompt) }}
                   className="rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-50"
                 >
                   {chip.label}
@@ -978,7 +978,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
               ))}
             </div>
 
-            {chatMutation.isError && <ErrorMessage message={providerUnavailable(chatMutation.error) ? "AI is unavailable. Your draft and instructions are intact. Try again shortly or edit tasks manually." : getErrorMessage(chatMutation.error)} />}
+            {chatMutation.isError && <ErrorMessage message={providerUnavailable(chatMutation.error) ? "AI is unavailable. Your draft and instructions are intact. Retry the update here or edit tasks manually. No restart needed." : getErrorMessage(chatMutation.error)} />}
             {chatMessages.length > 0 ? (
               <div
                 className="mt-3 max-h-36 space-y-2 overflow-auto rounded-lg bg-white/80 p-2.5 ring-1 ring-slate-100"
@@ -1005,10 +1005,11 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
               className="mt-3 flex flex-col gap-2 sm:flex-row"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (chatText.trim()) chatMutation.mutate(chatText.trim())
+                if (!chatMutation.isPending && chatText.trim()) chatMutation.mutate(chatText.trim())
               }}
             >
               <input
+                disabled={chatMutation.isPending}
                 value={chatText}
                 onChange={(event) => setChatText(event.target.value)}
                 aria-label="Ask AI to modify this plan"
@@ -1020,7 +1021,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
                 loading={chatMutation.isPending}
                 leftIcon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
               >
-                {chatMutation.isPending ? 'Updating…' : 'Update with AI'}
+                {chatMutation.isPending ? 'Updating…' : chatMutation.isError && chatMutation.variables === chatText.trim() ? 'Retry update' : 'Update with AI'}
               </Button>
             </form>
           </div>

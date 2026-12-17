@@ -148,6 +148,13 @@ it('offers an editable non-AI plan after an outage and preserves failed tweak in
   expect(await screen.findByText(/instructions are intact/)).toBeVisible()
   expect(input).toHaveValue('Shorter sessions')
   expect(screen.getByText('Final review: Math')).toBeVisible()
+  server.use(http.post(`${BASE}/study-plans/chat-modify`, async ({ request }) => {
+    const { currentDraft, userPrompt } = await request.json()
+    return ok({ draft: currentDraft, assistantMessage: `Recovered: ${userPrompt}` })
+  }))
+  await user.click(screen.getByRole('button', { name: 'Retry update' }))
+  expect(await screen.findByText(/Recovered: Shorter sessions/)).toBeVisible()
+  expect(input).toHaveValue('')
 })
 
 it('refreshes planner options after submitting and retains other assignments', async () => {
