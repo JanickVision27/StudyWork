@@ -20,7 +20,7 @@ class PlannerServiceParsingTest {
     @BeforeEach
     void setUp() {
         service = new PlannerService(null, new AiResponseParser(mapper), mapper,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null);
     }
 
     @Test

@@ -1,6 +1,7 @@
 import ReminderChoice, { SavedReminder } from './ReminderChoice'
+import { providerUnavailable, retryBusyProvider, starterDraft } from './plannerRecovery'
 import { withDraftReminders } from './draftReminders'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -460,7 +461,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const [editTarget, setEditTarget] = useState<{ dayIndex: number; taskIndex: number } | null>(null)
   const [params] = useSearchParams()
   const requestedAssignment = params.get('assignment')
-  const assignmentsQuery = useQuery({ queryKey: ['planner', 'assignments'], queryFn: () => plannerService.assignments() })
+  const assignmentsQuery = useQuery({ queryKey: ['planner', 'assignments'], staleTime: 0, refetchOnWindowFocus: true, queryFn: () => plannerService.assignments() })
   const {
     register,
     handleSubmit,
@@ -480,21 +481,35 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
     },
   })
 
+  const [starter, setStarter] = useState(false)
   const mutation = useMutation({
+    ...retryBusyProvider,
     mutationFn: (payload: PlannerGeneratePayload) => plannerService.generate(payload),
     onSuccess: (value) => {
+      setStarter(false)
+      chatMutation.reset()
       setDraft(withDraftReminders(value))
       setChatMessages([])
       setEditTarget(null)
       toast.success('Draft ready — review it, then approve.')
     },
-    onError: (error) => toast.error(getErrorMessage(error)),
+    onError: (error) => {
+      if (!providerUnavailable(error)) toast.error(getErrorMessage(error))
+    },
   })
+  const appliedLink = useRef<string | null>(null)
   useEffect(() => {
-    if (requestedAssignment && assignmentsQuery.data?.some(row => row.id === requestedAssignment)) {
+    if (!assignmentsQuery.data) return
+    const current = getValues('planType')
+    if (current && current !== 'custom' && !assignmentsQuery.data.some(row => row.id === current)) {
+      setValue('planType', '')
+    }
+    if (requestedAssignment && requestedAssignment !== appliedLink.current &&
+        assignmentsQuery.data.some(row => row.id === requestedAssignment)) {
+      appliedLink.current = requestedAssignment
       setValue('planType', requestedAssignment, { shouldValidate: true })
     }
-  }, [requestedAssignment, assignmentsQuery.data, setValue])
+  }, [requestedAssignment, assignmentsQuery.data, getValues, setValue])
   const planType = watch('planType')
   const endDate = watch('endDate')
   const dailyHours = watch('availableHoursPerDay')
@@ -529,8 +544,10 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const dueBadge = dueInDaysBadge(selectedDue?.slice(0, 10) ?? endDate)
 
   const chatMutation = useMutation({
+    ...retryBusyProvider,
     mutationFn: (message: string) => plannerService.modify(draft!, message),
     onSuccess: (result, message) => {
+      setStarter(false)
       setDraft(withDraftReminders(result.draft, draft))
       setValue('endDate', result.draft.endDate)
       setValue('availableHoursPerDay', String(result.draft.availableHoursPerDay))
@@ -538,7 +555,6 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
       setChatMessages((history) => [...history, { from: 'you', text: message }, { from: 'ai', text: result.assistantMessage }])
       setChatText('')
     },
-    onError: (error) => toast.error(getErrorMessage(error)),
   })
   const approveMutation = useMutation({
     mutationFn: () => plannerService.approve(draft!),
@@ -575,9 +591,9 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
     setDraft((value) => value && ({ ...value, days: value.days.map((day, d) => d !== dayIndex ? day : ({ ...day, tasks: day.tasks.filter((_, t) => t !== taskIndex) })) }))
   }
 
-  const onSubmit = handleSubmit((values) => {
+  const buildRequest = (values: GenerateValues): PlannerGeneratePayload => {
     const custom = values.planType === 'custom'
-    const payload: PlannerGeneratePayload = {
+    return {
       assignmentId: !custom && values.planType ? values.planType : null,
       customSubject: custom ? values.customSubject?.trim() || null : null,
       customFocus: custom ? values.customFocus?.trim() || null : null,
@@ -585,6 +601,9 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
       endDate: values.endDate,
       availableHoursPerDay: Number(values.availableHoursPerDay),
     }
+  }
+  const onSubmit = handleSubmit((values) => {
+    const payload = buildRequest(values)
     setLastRequest(payload)
     mutation.mutate(payload)
   })
@@ -618,7 +637,23 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
 
       <form onSubmit={onSubmit} noValidate className="mt-5 space-y-4">
         {mutation.isError ? (
-          <ErrorMessage message={getErrorMessage(mutation.error)} />
+          providerUnavailable(mutation.error) ? (
+            <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+              <p>AI planning is unavailable right now. Try Generate again or use an editable starter plan without AI.</p>
+              <Button type="button" variant="secondary" onClick={handleSubmit(values => {
+                const request = buildRequest(values)
+                const assignment = assignmentsQuery.data?.find(a => a.id === request.assignmentId)
+                if (request.assignmentId && !assignment) return toast.error('Choose an available assignment.')
+                setDraft(starterDraft(request, assignment))
+                setStarter(true)
+                setLastRequest(request)
+                setEditTarget(null)
+                setChatMessages([])
+                chatMutation.reset()
+                mutation.reset()
+              })}>{draft ? 'Replace draft with starter plan' : 'Create starter plan'}</Button>
+            </div>
+          ) : <ErrorMessage message={getErrorMessage(mutation.error)} />
         ) : null}
 
         {/* Plan type: classroom assignment OR Custom Subject / Self-Study */}
@@ -739,7 +774,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
             loading={mutation.isPending}
             leftIcon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
           >
-            {mutation.isPending ? 'Generating…' : 'Generate AI Study Plan'}
+            {mutation.isPending ? (mutation.failureCount ? 'AI busy · retrying…' : 'Generating…') : 'Generate AI Study Plan'}
           </Button>
           <span className="text-xs text-slate-400">
             The result always arrives as a draft for you to review.
@@ -772,7 +807,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
             <div>
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
-                  Draft · Pending Your Review
+                  {starter ? 'Starter plan · Not AI-generated' : 'Draft · Pending Your Review'}
                 </span>
                 <span className="text-sm font-semibold text-slate-800">
                   {draft.assignmentTitle}
@@ -931,7 +966,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
               ))}
             </div>
 
-            {chatMutation.isError && <ErrorMessage message={getErrorMessage(chatMutation.error)} />}
+            {chatMutation.isError && <ErrorMessage message={providerUnavailable(chatMutation.error) ? "AI is unavailable. Your draft and instructions are intact. Try again shortly or edit tasks manually." : getErrorMessage(chatMutation.error)} />}
             {chatMessages.length > 0 ? (
               <div
                 className="mt-3 max-h-36 space-y-2 overflow-auto rounded-lg bg-white/80 p-2.5 ring-1 ring-slate-100"

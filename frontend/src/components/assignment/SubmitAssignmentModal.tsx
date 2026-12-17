@@ -96,6 +96,7 @@ export default function SubmitAssignmentModal({
         isResubmit ? 'Resubmission recorded' : 'Submitted successfully',
       )
       await queryClient.invalidateQueries({ queryKey: ['submissions'] })
+      await queryClient.invalidateQueries({ queryKey: ['planner', 'assignments'] })
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       await queryClient.invalidateQueries({ queryKey: ['feedback'] })
       onSaved()

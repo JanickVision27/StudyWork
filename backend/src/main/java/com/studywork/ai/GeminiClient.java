@@ -212,6 +212,9 @@ public class GeminiClient {
             case 429 -> new AiServiceException(
                     "AI rate limit exceeded, please retry later (upstream 429)",
                     HttpStatus.TOO_MANY_REQUESTS);
+            case 503 -> new AiServiceException(
+                    "The AI provider is temporarily unavailable. Please try again shortly.",
+                    HttpStatus.SERVICE_UNAVAILABLE);
             case 504, 408 -> new AiServiceException(
                     "AI request timed out (upstream " + status + ")",
                     HttpStatus.GATEWAY_TIMEOUT);

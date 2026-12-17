@@ -1,3 +1,4 @@
+import SubmitAssignmentModal from '@/components/assignment/SubmitAssignmentModal'
 import React from 'react'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -108,4 +109,70 @@ it('saves just one approved task and rolls back failed edits', async () => {
   renderStudent(<StudyPlanner/>)
   expect(await screen.findByLabelText('Reminder for Read')).toHaveValue('SAME_DAY')
   expect(screen.getByLabelText('Reminder for Practice')).toHaveValue('NONE')
+})
+
+it('retries a busy provider once and recovers without restarting', async () => {
+  let attempts = 0
+  server.use(http.post(`${BASE}/study-plans/generate`, () => {
+    if (++attempts === 1) return HttpResponse.json({}, { status: 503 })
+    return ok({ ...dates, assignmentTitle: 'Recovered plan', days: [] })
+  }))
+  const user = userEvent.setup()
+  renderStudent(<StudyPlanner/>)
+  await user.selectOptions(await screen.findByLabelText(/Plan type/), 'custom')
+  await user.type(screen.getByPlaceholderText(/Operating Systems/), 'Math')
+  await user.click(screen.getByRole('button', { name: 'Generate AI Study Plan' }))
+  expect(await screen.findByText('Recovered plan', {}, { timeout: 3500 })).toBeVisible()
+  expect(attempts).toBe(2)
+})
+
+it('offers an editable non-AI plan after an outage and preserves failed tweak instructions', async () => {
+  let attempts = 0
+  server.use(
+    http.post(`${BASE}/study-plans/generate`, () => {
+      attempts++
+      return HttpResponse.json({}, { status: 503 })
+    }),
+    http.post(`${BASE}/study-plans/chat-modify`, () => HttpResponse.json({}, { status: 502 })),
+  )
+  const user = userEvent.setup()
+  renderStudent(<StudyPlanner/>)
+  await user.selectOptions(await screen.findByLabelText(/Plan type/), 'custom')
+  await user.type(screen.getByPlaceholderText(/Operating Systems/), 'Math')
+  await user.click(screen.getByRole('button', { name: 'Generate AI Study Plan' }))
+  await user.click(await screen.findByRole('button', { name: 'Create starter plan' }, { timeout: 3500 }))
+  expect(attempts).toBe(2)
+  expect(await screen.findByText(/Not AI-generated/)).toBeVisible()
+  const input = screen.getByLabelText('Ask AI to modify this plan')
+  await user.type(input, 'Shorter sessions{Enter}')
+  expect(await screen.findByText(/instructions are intact/)).toBeVisible()
+  expect(input).toHaveValue('Shorter sessions')
+  expect(screen.getByText('Final review: Math')).toBeVisible()
+})
+
+it('refreshes planner options after submitting and retains other assignments', async () => {
+  const user = userEvent.setup()
+  let submitted = false
+  const options = [{ id: 'a', title: 'Essay' }, { id: 'b', title: 'Lab' }]
+  server.use(
+    http.get(`${BASE}/study-plans/assignments`, () => ok(submitted ? options.slice(1) : options)),
+    http.post(`${BASE}/submissions/assignment/a`, () => {
+      submitted = true
+      return ok({ id: 'sub' })
+    }),
+  )
+  function Flow() {
+    const [open, setOpen] = React.useState(false)
+    return <><StudyPlanner/><button onClick={() => setOpen(true)}>Submit essay</button>
+      <SubmitAssignmentModal open={open} assignmentId="a" submissionType="TEXT" onSaved={() => {}} onClose={() => setOpen(false)}/></>
+  }
+  renderStudent(<Flow/>)
+  await user.selectOptions(await screen.findByLabelText(/Plan type/), await screen.findByRole('option', { name: /Essay/ }))
+  await user.click(screen.getByText('Submit essay'))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.type(dialog.getByLabelText(/Text response/), 'Work')
+  await user.click(dialog.getByRole('button', { name: 'Submit assignment' }))
+  await waitFor(() => expect(screen.queryByRole('option', { name: /Essay/ })).toBeNull())
+  expect(screen.getByRole('option', { name: /Lab/ })).toBeInTheDocument()
+  expect(screen.getByLabelText(/Plan type/)).toHaveValue('')
 })
