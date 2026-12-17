@@ -54,7 +54,7 @@ class AiFailoverTest {
                     groqModels.add(requestedModel);
                     if (failAllGroqModels || (failPrimaryGroqModel
                             && requestedModel.equals("openai/gpt-oss-120b"))) {
-                        status = 404;
+                        status = requestedModel.equals("openai/gpt-oss-120b") ? 400 : 404;
                     } else {
                         status = 200;
                     }
@@ -98,7 +98,7 @@ class AiFailoverTest {
         geminiConfig.setModel("gemini-2.0-flash");
         geminiConfig.setBaseUrl("http://localhost:" + port + "/v1beta/models");
         GroqService groq = new GroqService("groq-test-key", "openai/gpt-oss-120b",
-                "http://localhost:" + port, objectMapper);
+                "http://localhost:" + port, "openai/gpt-oss-20b", objectMapper);
         GeminiClient client = new GeminiClient(geminiConfig, objectMapper, groq);
 
         String result = client.generateContent("Return JSON only", "user prompt", true);
@@ -113,10 +113,9 @@ class AiFailoverTest {
         assertThat(request.path("model").asText()).isEqualTo("openai/gpt-oss-120b");
         assertThat(request.path("messages").get(0).path("content").asText())
                 .contains("Return JSON only", "user prompt");
-        assertThat(request.path("tools").get(0).path("type").asText())
-                .isEqualTo("browser_search");
-        assertThat(request.path("tool_choice").asText()).isEqualTo("auto");
-        assertThat(request.path("reasoning_effort").asText()).isEqualTo("low");
+        assertThat(request.has("tools")).isFalse();
+        assertThat(request.has("tool_choice")).isFalse();
+        assertThat(request.has("reasoning_effort")).isFalse();
         assertThat(request.has("response_format")).isFalse();
     }
 
@@ -125,7 +124,7 @@ class AiFailoverTest {
         GeminiConfig geminiConfig = new GeminiConfig();
         geminiConfig.setBaseUrl("http://localhost:" + port + "/v1beta/models");
         GroqService groq = new GroqService("groq-test-key", "openai/gpt-oss-120b",
-                "http://localhost:" + port, objectMapper);
+                "http://localhost:" + port, "openai/gpt-oss-20b", objectMapper);
         GeminiClient client = new GeminiClient(geminiConfig, objectMapper, groq);
 
         String result = client.generateContent(null, "direct prompt", false);
@@ -135,20 +134,20 @@ class AiFailoverTest {
     }
 
     @Test
-    void retriesGroqWithLlamaWhenConfiguredModelFails() {
+    void retriesGroqWithAlternateWhenConfiguredModelFails() {
         failPrimaryGroqModel = true;
         GeminiConfig geminiConfig = new GeminiConfig();
         geminiConfig.setApiKey("gemini-test-key");
         geminiConfig.setBaseUrl("http://localhost:" + port + "/v1beta/models");
         GroqService groq = new GroqService("groq-test-key", "openai/gpt-oss-120b",
-                "http://localhost:" + port, objectMapper);
+                "http://localhost:" + port, "openai/gpt-oss-20b", objectMapper);
         GeminiClient client = new GeminiClient(geminiConfig, objectMapper, groq);
 
         String result = client.generateContent(null, "prompt", false);
 
         assertThat(result).isEqualTo("{\"ok\":true}");
         assertThat(groqModels).containsExactly(
-                "openai/gpt-oss-120b", "llama-3.3-70b-versatile");
+                "openai/gpt-oss-120b", "openai/gpt-oss-20b");
     }
 
     @Test
@@ -160,7 +159,7 @@ class AiFailoverTest {
         geminiConfig.setApiKey("gemini-test-key");
         geminiConfig.setBaseUrl("http://localhost:" + port + "/v1beta/models");
         GroqService groq = new GroqService("groq-test-key", "openai/gpt-oss-120b",
-                "http://localhost:" + port, objectMapper);
+                "http://localhost:" + port, "openai/gpt-oss-20b", objectMapper);
         GeminiClient client = new GeminiClient(geminiConfig, objectMapper, groq);
 
         String result = client.generateContent(null, "prompt", false);
@@ -171,6 +170,22 @@ class AiFailoverTest {
                 "/chat/completions",
                 "/chat/completions",
                 "/v1beta/models/gemini-1.5-flash:generateContent");
+    }
+
+    @Test
+    void recoversAfter503AndTwoGroqFailuresWithoutRecreatingClients() {
+        failAllGroqModels = true;
+        var config = new GeminiConfig();
+        config.setApiKey("gemini-test-key");
+        config.setBaseUrl("http://localhost:" + port + "/v1beta/models");
+        var groq = new GroqService("groq-test-key", "openai/gpt-oss-120b",
+                "http://localhost:" + port, "alternate-model", objectMapper);
+        var client = new GeminiClient(config, objectMapper, groq);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> client.generateContent(null, "prompt", true))
+                .isInstanceOf(com.studywork.exception.AiServiceException.class);
+        assertThat(groqModels).containsExactly("openai/gpt-oss-120b", "alternate-model");
+        failAllGroqModels = false;
+        assertThat(client.generateContent(null, "prompt", true)).isEqualTo("{\"ok\":true}");
     }
 
     @Test
@@ -189,7 +204,7 @@ class AiFailoverTest {
         geminiConfig.setApiKey("gemini-test-key");
         geminiConfig.setBaseUrl("http://localhost:" + port + "/v1beta/models");
         GroqService groq = new GroqService("your_groq_api_key_here",
-                "openai/gpt-oss-120b", "http://localhost:" + port, objectMapper);
+                "openai/gpt-oss-120b", "http://localhost:" + port, "openai/gpt-oss-20b", objectMapper);
         GeminiClient client = new GeminiClient(geminiConfig, objectMapper, groq);
 
         org.assertj.core.api.Assertions.assertThatThrownBy(
