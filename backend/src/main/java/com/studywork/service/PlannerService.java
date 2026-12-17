@@ -179,6 +179,11 @@ public class PlannerService {
         catch (JsonProcessingException ex) { throw new BadRequestException("Draft plan is invalid"); }
         PlannerDraft originalDraft = parser.parse(draftJson, PlannerDraft.class);
         validateDraft(originalDraft);
+        PlannerChatResponse adjusted = StudyTimeTweak.apply(originalDraft, request.getUserPrompt());
+        if (adjusted != null) {
+            validateDraft(adjusted.draft());
+            return adjusted;
+        }
         PlannerChatResponse scheduled = DeadlineSchedule.build(originalDraft, request.getUserPrompt());
         if (scheduled != null) {
             validateDraft(scheduled.draft());
@@ -507,7 +512,7 @@ public class PlannerService {
                 total += task.getDurationMinutes();
             }
             if (BigDecimal.valueOf(total).compareTo(dailyLimit.multiply(BigDecimal.valueOf(60))) > 0)
-                throw new BadRequestException("Draft exceeds available hours for " + day.getDate());
+                throw new BadRequestException(day.getDate() + " has " + total + " minutes scheduled, but your limit is " + dailyLimit + " hours. Ask to shorten the tasks or set a higher daily limit.");
         }
     }
 

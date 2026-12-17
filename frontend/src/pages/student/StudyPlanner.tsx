@@ -562,6 +562,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
       setDraft(withDraftReminders(result.draft, draft))
       setValue('endDate', result.draft.endDate)
       setValue('availableHoursPerDay', String(result.draft.availableHoursPerDay))
+      setLastRequest(previous => previous && ({ ...previous, availableHoursPerDay: result.draft.availableHoursPerDay }))
       setEditTarget(null)
       setChatMessages((history) => [...history, { from: 'you', text: message }, { from: 'ai', text: result.assistantMessage }])
       setChatText('')
@@ -958,7 +959,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
                   Tweak with AI
                 </p>
                 <p className="text-xs text-slate-500">
-                  Describe a change in plain words — the plan updates in place.
+                  Try “Set my plan to 3 hours per day and remove tasks on Sundays”. Hours are shared across each day’s tasks.
                 </p>
               </div>
             </div>
