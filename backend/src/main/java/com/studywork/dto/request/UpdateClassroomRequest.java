@@ -11,6 +11,11 @@ public class UpdateClassroomRequest {
     @Size(max = 255, message = "Class name must be at most 255 characters")
     private String className;
 
+    @jakarta.validation.constraints.Size(max = 150)
+    private String subject;
+    public String getSubject() { return subject; }
+    public void setSubject(String subject) { this.subject = subject; }
+
     private String description;
 
     /** Deactivate/reactivate the classroom (soft state, stored in DB). */

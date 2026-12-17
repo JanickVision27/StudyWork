@@ -108,6 +108,16 @@ public class NotificationService {
         }
     }
 
+    public void notifyStudentGrade(User student, Assignment assignment, String marks, boolean updated) {
+        Notification alert = new Notification();
+        alert.setUser(student);
+        alert.setTitle(updated ? "Marks updated" : "Assignment graded");
+        alert.setMessage(assignment.getTitle() + ": " + marks + " / " + assignment.getTotalMarks());
+        alert.setType("GRADE");
+        alert.setLinkUrl("/student/assignments/" + assignment.getId());
+        notificationRepository.save(alert);
+    }
+
     private User requireUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException(

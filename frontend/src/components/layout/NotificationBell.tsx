@@ -41,6 +41,8 @@ export default function NotificationBell() {
     queryKey: ['notifications', user?.id, role],
     queryFn: () => notificationService.getAll(),
     enabled: open,
+    staleTime: 0,
+    refetchInterval: 30_000,
   })
 
   // Close the popover whenever the route changes.
@@ -89,9 +91,13 @@ export default function NotificationBell() {
         // Navigation must never be blocked by a failed read-marking.
       }
     }
+    if (notification.type === 'GRADE') {
+      void queryClient.invalidateQueries({ queryKey: ['feedback'] })
+      void queryClient.invalidateQueries({ queryKey: ['submissions'] })
+    }
+    setOpen(false)
     const target = resolveNotificationLink(notification.linkUrl, role)
     if (target) navigate(target)
-    else setOpen(false)
   }
 
   return (

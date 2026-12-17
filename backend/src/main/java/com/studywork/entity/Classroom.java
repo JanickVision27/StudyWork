@@ -40,6 +40,11 @@ public class Classroom {
     @Column(name = "class_name", nullable = false, length = 255)
     private String className;
 
+    @Column(name = "subject", length = 150)
+    private String subject;
+    public String getSubject() { return subject; }
+    public void setSubject(String subject) { this.subject = subject; }
+
     @Column(name = "description", columnDefinition = "text")
     private String description;
 

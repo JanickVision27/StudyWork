@@ -57,13 +57,15 @@ public class FeedbackService {
     private final ClassroomRepository classroomRepository;
     private final UserRepository userRepository;
     private final EmailService emailService;
+    private final NotificationService notifications;
 
     public FeedbackService(FeedbackRepository feedbackRepository,
                            SubmissionRepository submissionRepository,
                            AssignmentRepository assignmentRepository,
                            ClassroomRepository classroomRepository,
                            UserRepository userRepository,
-                           EmailService emailService) {
+                           EmailService emailService, NotificationService notifications) {
+        this.notifications = notifications;
         this.feedbackRepository = feedbackRepository;
         this.submissionRepository = submissionRepository;
         this.assignmentRepository = assignmentRepository;
@@ -112,38 +114,24 @@ public class FeedbackService {
                 submissionId, request.getMarksAwarded(),
                 assignment.getTotalMarks(), teacher.getEmail());
 
-        // Brevo "grade published" email to the student (@Async + try-catch so
-        // network issues can never roll back the grading transaction).
-        notifyStudentOfGrade(submission, assignment, request, saved);
-
+        notifyStudentOfGrade(submission, assignment, saved, false);
         return FeedbackResponse.from(saved);
     }
 
-    /** Fires the async grade-published email; failures are logged, never thrown. */
-    private void notifyStudentOfGrade(Submission submission, Assignment assignment,
-                                      CreateFeedbackRequest request, Feedback saved) {
-        try {
-            User student = submission.getStudent();
-            if (student == null || student.getEmail() == null) return;
-            int score = request.getMarksAwarded() == null ? 0
-                    : request.getMarksAwarded().setScale(0,
-                            java.math.RoundingMode.HALF_UP).intValue();
-            int maxScore = assignment.getTotalMarks() == null ? 0
-                    : assignment.getTotalMarks().setScale(0,
-                            java.math.RoundingMode.HALF_UP).intValue();
-            emailService.sendGradePublishedEmail(
-                    student.getEmail(),
-                    student.getFullName(),
-                    assignment.getTitle(),
-                    assignment.getClassroom() != null
-                            ? assignment.getClassroom().getClassName() : "",
-                    score,
-                    maxScore,
-                    saved.getComments());
-        } catch (RuntimeException ex) {
-            log.warn("Grade published email failed for submission {}: {}",
-                    submission.getId(), ex.getMessage());
-        }
+    private void notifyStudentOfGrade(Submission submission, Assignment assignment, Feedback saved, boolean updated) {
+        User student = submission.getStudent();
+        if (student == null || student.getRole() != Role.STUDENT) return;
+        var marks = saved.getMarksAwarded();
+        notifications.notifyStudentGrade(student, assignment, marks.toPlainString(), updated);
+        String recipient = student.getEmail();
+        if (recipient == null || recipient.isBlank()) return;
+        String name = student.getFullName();
+        String title = assignment.getTitle();
+        String room = assignment.getClassroom() == null ? "" : assignment.getClassroom().getClassName();
+        var max = assignment.getTotalMarks();
+        String comments = saved.getComments();
+        EmailService.afterCommit(() -> emailService.sendGradePublishedEmail(
+                recipient, name, title, room, marks, max, comments, updated));
     }
 
     /**
@@ -176,6 +164,7 @@ public class FeedbackService {
         feedback.setMarksAwarded(request.getMarksAwarded());
         feedback.setComments(request.getComments());
         Feedback saved = feedbackRepository.save(feedback);
+        notifyStudentOfGrade(submission, assignment, saved, true);
         return FeedbackResponse.from(saved);
     }
 

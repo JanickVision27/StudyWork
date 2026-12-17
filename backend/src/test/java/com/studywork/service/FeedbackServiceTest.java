@@ -59,6 +59,7 @@ class FeedbackServiceTest {
     private UserRepository userRepository;
     @Mock
     private EmailService emailService;
+    @Mock private NotificationService notifications;
 
     private FeedbackService service;
 
@@ -71,7 +72,7 @@ class FeedbackServiceTest {
     void setUp() {
         service = new FeedbackService(feedbackRepository, submissionRepository,
                 assignmentRepository, classroomRepository, userRepository,
-                emailService);
+                emailService, notifications);
 
         teacherOwner = user("owner@study.test", Role.TEACHER);
         teacherOther = user("other@study.test", Role.TEACHER);
@@ -242,5 +243,27 @@ class FeedbackServiceTest {
                 gradeRequest("40", "again")))
                 .isInstanceOf(DuplicateResourceException.class)
                 .hasMessageContaining("already been graded");
+    }
+
+    @Test
+    void bothInitialAndRevisedMarksNotifyOnlyTheSubmittingStudent() {
+        var response = service.gradeSubmission(teacherOwner.getEmail(), submission.getId(),
+                gradeRequest("42", "First"));
+        verify(notifications).notifyStudentGrade(student, submission.getAssignment(), "42", false);
+        verify(emailService).sendGradePublishedEmail(student.getEmail(), student.getFullName(),
+                "Essay", "Room", new BigDecimal("42"), new BigDecimal("50"), "First", false);
+        Feedback feedback = new Feedback();
+        feedback.setId(response.getId());
+        feedback.setTeacher(teacherOwner);
+        feedback.setSubmission(submission);
+        feedback.setMarksAwarded(new BigDecimal("42"));
+        when(feedbackRepository.findById(feedback.getId())).thenReturn(Optional.of(feedback));
+        var update = new UpdateFeedbackRequest();
+        update.setMarksAwarded(new BigDecimal("44.5"));
+        update.setComments("Revised");
+        service.updateFeedback(teacherOwner.getEmail(), feedback.getId(), update);
+        verify(notifications).notifyStudentGrade(student, submission.getAssignment(), "44.5", true);
+        verify(emailService).sendGradePublishedEmail(student.getEmail(), student.getFullName(),
+                "Essay", "Room", new BigDecimal("44.5"), new BigDecimal("50"), "Revised", true);
     }
 }

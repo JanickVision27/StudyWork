@@ -45,9 +45,10 @@ it('creates work using the classroom path, without a selectable classroom', asyn
   expect(screen.queryByRole('combobox', { name: /classroom/i })).toBeNull()
   await user.type(screen.getByLabelText(/^Title/), 'Lab work')
   fireEvent.change(screen.getByLabelText(/Due date and time/), { target: { value: '2099-05-10T10:00' } })
-  await user.selectOptions(screen.getByLabelText('Submission format'), 'BOTH')
+  expect(screen.getByLabelText('Submission format')).toHaveValue('FILE_UPLOAD')
+  expect(screen.queryByRole('option', { name: /Text and File/ })).toBeNull()
   await user.click(screen.getByRole('button', { name: /Save as Draft/i }))
-  await waitFor(() => expect(payload).toMatchObject({ title: 'Lab work', submissionType: 'BOTH' }))
+  await waitFor(() => expect(payload).toMatchObject({ title: 'Lab work', submissionType: 'FILE_UPLOAD' }))
   expect(payload).not.toHaveProperty('classroomId')
   expect(await screen.findByRole('heading', { name: classroom.className })).toBeVisible()
 })
@@ -103,4 +104,35 @@ it('edits assignment details without moving it to another classroom', async () =
   await waitFor(() => expect(update?.title).toBe('Updated work'))
   expect(update).not.toHaveProperty('classroomId')
   expect(await screen.findByRole('heading', { name: classroom.className })).toBeVisible()
+})
+
+it('sends the classroom subject separately from its name', async () => {
+  let body
+  const user = userEvent.setup()
+  server.use(http.post(`${BASE}/classrooms`, async ({ request }) => {
+    body = await request.json()
+    return ok({ ...classroom, ...body })
+  }))
+  renderApp('/teacher/classrooms', { user: teacher })
+  await user.click(await screen.findByRole('button', { name: 'Create classroom' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.type(dialog.getByLabelText(/Class name/), 'Section A')
+  await user.click(dialog.getByRole('button', { name: 'Create classroom' }))
+  expect(await dialog.findByText('Subject is required')).toBeVisible()
+  await user.type(dialog.getByLabelText(/Subject/), 'Software Engineering')
+  await user.click(dialog.getByRole('button', { name: 'Create classroom' }))
+  await waitFor(() => expect(body).toMatchObject({ className: 'Section A', subject: 'Software Engineering' }))
+})
+
+it('lets students leave a breakdown preview for a preselected planner assignment', async () => {
+  const user = userEvent.setup()
+  server.use(
+    http.post(`${BASE}/ai/assignments/${assignment.id}/breakdown`, () => ok({ suggestions: [] })),
+    http.get(`${BASE}/study-plans/assignments`, () => ok([{ ...assignment, classroomName: classroom.className }])),
+  )
+  renderApp(`/student/assignments/${assignment.id}`, { user: student })
+  await user.click(await screen.findByRole('button', { name: /Break Down Assignment/i }))
+  await user.click(await screen.findByRole('button', { name: 'Open in Study Planner' }))
+  await waitFor(() => expect(screen.getByLabelText(/Plan type/)).toHaveValue(assignment.id))
+  await waitFor(() => expect(screen.getByLabelText(/End date/)).toHaveValue(assignment.dueDate.slice(0, 10)))
 })

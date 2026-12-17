@@ -12,6 +12,10 @@ public class ClassroomResponse {
     private UUID id;
     private String teacherName;
     private String className;
+
+    private String subject;
+    public String getSubject() { return subject; }
+    public void setSubject(String subject) { this.subject = subject; }
     private String description;
     private String joinCode;
     private boolean isActive;
@@ -28,6 +32,7 @@ public class ClassroomResponse {
         dto.teacherName = classroom.getTeacher() != null
                 ? classroom.getTeacher().getFullName() : null;
         dto.className = classroom.getClassName();
+        dto.subject = classroom.getSubject();
         dto.description = classroom.getDescription();
         dto.joinCode = classroom.getJoinCode();
         dto.isActive = classroom.isActive();

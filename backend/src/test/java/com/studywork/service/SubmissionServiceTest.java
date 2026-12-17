@@ -168,6 +168,9 @@ class SubmissionServiceTest {
         SubmissionResponse response = service.submitAssignment(
                 "a@study.test", assignmentA.getId(), submitRequest("my answer"));
 
+        verify(notificationService).notifyTeacherNewSubmission(studentA, assignmentA);
+        verify(emailService).sendTeacherSubmissionEmail(teacherA.getEmail(), studentA.getFullName(),
+                assignmentA.getTitle(), roomA.getClassName(), assignmentA.getId());
         ArgumentCaptor<Submission> subCaptor = ArgumentCaptor.forClass(Submission.class);
         verify(submissionRepository).save(subCaptor.capture());
         assertThat(subCaptor.getValue().getStatus()).isEqualTo(SubmissionStatus.SUBMITTED);

@@ -43,7 +43,7 @@ import type {
   PlannerGeneratePayload,
   PlannerTaskDraft,
 } from '@/types/planner'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 /**
  * AI Study Planner (student) — `/student/plans`.
@@ -458,6 +458,8 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const [chatText, setChatText] = useState('')
   const [chatMessages, setChatMessages] = useState<Array<{ from: 'you' | 'ai'; text: string }>>([])
   const [editTarget, setEditTarget] = useState<{ dayIndex: number; taskIndex: number } | null>(null)
+  const [params] = useSearchParams()
+  const requestedAssignment = params.get('assignment')
   const assignmentsQuery = useQuery({ queryKey: ['planner', 'assignments'], queryFn: () => plannerService.assignments() })
   const {
     register,
@@ -488,6 +490,11 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
+  useEffect(() => {
+    if (requestedAssignment && assignmentsQuery.data?.some(row => row.id === requestedAssignment)) {
+      setValue('planType', requestedAssignment, { shouldValidate: true })
+    }
+  }, [requestedAssignment, assignmentsQuery.data, setValue])
   const planType = watch('planType')
   const endDate = watch('endDate')
   const dailyHours = watch('availableHoursPerDay')
@@ -525,6 +532,8 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
     mutationFn: (message: string) => plannerService.modify(draft!, message),
     onSuccess: (result, message) => {
       setDraft(withDraftReminders(result.draft, draft))
+      setValue('endDate', result.draft.endDate)
+      setValue('availableHoursPerDay', String(result.draft.availableHoursPerDay))
       setEditTarget(null)
       setChatMessages((history) => [...history, { from: 'you', text: message }, { from: 'ai', text: result.assistantMessage }])
       setChatText('')
@@ -629,6 +638,9 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
             </optgroup>
             <option value="custom">Custom Subject / Self-Study</option>
           </select>
+          {requestedAssignment && assignmentsQuery.data && !assignmentsQuery.data.some(row => row.id === requestedAssignment) && (
+            <p role="alert">This assignment is unavailable. Choose another assignment or Custom Subject.</p>
+          )}
           {errors.planType ? (
             <p className="mt-1.5 text-sm text-danger-600">
               {errors.planType.message}
@@ -919,6 +931,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
               ))}
             </div>
 
+            {chatMutation.isError && <ErrorMessage message={getErrorMessage(chatMutation.error)} />}
             {chatMessages.length > 0 ? (
               <div
                 className="mt-3 max-h-36 space-y-2 overflow-auto rounded-lg bg-white/80 p-2.5 ring-1 ring-slate-100"

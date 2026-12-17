@@ -10,6 +10,7 @@ export type ClassMemberStatus = 'ACTIVE' | 'INACTIVE' | 'REMOVED'
 export interface ClassroomResponse {
   id: string
   teacherName: string
+  subject?: string | null
   className: string
   description?: string | null
   /** 7-character server-generated join code (teachers see it). */
@@ -21,12 +22,14 @@ export interface ClassroomResponse {
 
 /** POST /classrooms (backend `CreateClassroomRequest`). */
 export interface CreateClassroomRequest {
+  subject?: string | null
   className: string
   description?: string
 }
 
 /** PUT /classrooms/{id} (backend `UpdateClassroomRequest`) — all optional. */
 export interface UpdateClassroomRequest {
+  subject?: string
   className?: string
   description?: string
   isActive?: boolean

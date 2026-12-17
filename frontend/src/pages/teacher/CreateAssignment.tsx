@@ -87,7 +87,7 @@ export default function CreateAssignment() {
       instructions: '',
       totalMarks: '100',
       dueDate: '',
-      submissionType: 'TEXT',
+      submissionType: 'FILE_UPLOAD',
     },
   })
 
@@ -226,7 +226,7 @@ export default function CreateAssignment() {
 
 
         <p className="rounded-lg bg-primary-50 px-4 py-3 text-sm font-medium text-primary-800">
-          Classroom: {classroomQuery.data.className}
+          Classroom: {classroomQuery.data.className}{classroomQuery.data.subject && ` · ${classroomQuery.data.subject}`}
         </p>
         <Input
           label="Title"
@@ -275,8 +275,8 @@ export default function CreateAssignment() {
         <label className="block text-sm font-medium text-slate-700">Submission format
           <select className="mt-1.5 h-11 w-full rounded-lg border border-slate-300 bg-white px-3" {...register('submissionType')}>
             <option value="TEXT">Code / Written Text</option>
-            <option value="FILE_UPLOAD">ZIP Project Archive</option>
-            <option value="BOTH">Text and File Upload</option>
+            <option value="FILE_UPLOAD">File Upload</option>
+            {assignmentQuery.data?.submissionType === 'BOTH' && <option value="BOTH">Existing mixed submission</option>}
           </select>
         </label>
 
