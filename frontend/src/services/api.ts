@@ -12,7 +12,7 @@ import type { UserResponse } from '@/types/auth'
  *  - response interceptor unwraps failures into `ApiError` (status + message)
  *  - a 401 clears the stored session and notifies `AuthContext`
  *    (which redirects to `/login` and shows "Session expired…")
- *  - timeouts: 10 s default, **30 s for `/ai/*`** (Gemini read timeout)
+ *  - timeouts: 10 s default, 180 s for AI calls including provider failover
  *
  * Storage strategy (documented): the JWT lives in `localStorage` under
  * `studywork.session` as `{ token, expiresAt, user }`. It is cleared on
@@ -134,7 +134,7 @@ function unwrapError(error: AxiosError<ApiResponse<unknown>>): ApiError {
   if (errors.length > 0) return new ApiError(errors[0], status, errors, error.code)
   if (body?.message) return new ApiError(body.message, status, errors, error.code)
 
-  // Transport-level failures — never reach the backend.
+  // Transport failures can occur even after the server received the request.
   if (error.code === 'ECONNABORTED') {
     return new ApiError('Request timed out. Please try again.', status, [], error.code)
   }
@@ -203,8 +203,8 @@ function createInstance(timeout: number): AxiosInstance {
 /** Default instance — 10 s timeout for every non-AI call. */
 export const api = createInstance(10_000)
 
-/** AI instance — 30 s timeout (Gemini read timeout is 30 s). */
-export const aiApi = createInstance(30_000)
+/** Allow four provider attempts (10 s connect + 30 s read each), plus delivery time. */
+export const aiApi = createInstance(180_000)
 
 /**
  * Extract a displayable message from any thrown value.

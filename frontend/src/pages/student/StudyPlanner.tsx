@@ -511,10 +511,19 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
     }
   }, [requestedAssignment, assignmentsQuery.data, getValues, setValue])
   const planType = watch('planType')
+  const startDate = watch('startDate')
   const endDate = watch('endDate')
   const dailyHours = watch('availableHoursPerDay')
   const selectedAssignmentId = planType && planType !== 'custom' ? planType : null
 
+  const customWindow = useRef<{ startDate: string; endDate: string } | null>(null)
+  const previousMode = useRef(planType)
+  useEffect(() => {
+    if (planType === 'custom' && previousMode.current === 'custom' && startDate && endDate) {
+      customWindow.current = { startDate, endDate }
+    }
+    previousMode.current = planType
+  }, [planType, startDate, endDate])
   /** Assignment due dates auto-fill the window (custom subjects keep manual dates). */
   useEffect(() => {
     if (!selectedAssignmentId) return
@@ -529,13 +538,15 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
   /** Custom Subject mode defaults to a 7-day window when none is chosen yet. */
   useEffect(() => {
     if (planType !== 'custom') return
-    const values = getValues()
-    const today = new Date().toISOString().slice(0, 10)
-    if (!values.startDate) {
-      setValue('startDate', today, { shouldValidate: true })
-      setValue('endDate', new Date(Date.now() + 6 * DAY_MS).toISOString().slice(0, 10), { shouldValidate: true })
+    const today = new Date()
+    const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
+    const window = customWindow.current ?? {
+      startDate: localDate.toISOString().slice(0, 10),
+      endDate: new Date(localDate.getTime() + 6 * DAY_MS).toISOString().slice(0, 10),
     }
-  }, [planType, getValues, setValue])
+    setValue('startDate', window.startDate, { shouldValidate: true })
+    setValue('endDate', window.endDate, { shouldValidate: true })
+  }, [planType, setValue])
 
   /** "Due in X days" helper badge (assignment due date first, else end date). */
   const selectedDue = selectedAssignmentId
@@ -644,7 +655,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
                 const request = buildRequest(values)
                 const assignment = assignmentsQuery.data?.find(a => a.id === request.assignmentId)
                 if (request.assignmentId && !assignment) return toast.error('Choose an available assignment.')
-                setDraft(starterDraft(request, assignment))
+                setDraft(withDraftReminders(starterDraft(request, assignment)))
                 setStarter(true)
                 setLastRequest(request)
                 setEditTarget(null)
@@ -781,7 +792,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
           </span>
         </div>
 
-        {/* Loading skeleton while Gemini works (up to 30 s) */}
+        {/* Loading skeleton during generation and provider failover */}
         {mutation.isPending ? (
           <div
             className="space-y-3 rounded-lg border border-slate-100 bg-slate-50 p-4"
@@ -794,7 +805,7 @@ function GeneratePlanForm({ onSaved }: { onSaved: () => Promise<void> }) {
             </div>
             <Skeleton variant="rect" height="5rem" />
             <p className="text-xs text-slate-500">
-              Building your plan — this can take up to 30 seconds.
+              Building your plan — keep this page open while the AI responds.
             </p>
           </div>
         ) : null}
