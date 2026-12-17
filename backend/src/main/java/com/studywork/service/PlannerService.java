@@ -30,6 +30,7 @@ import com.studywork.exception.BusinessRuleException;
 import com.studywork.exception.ForbiddenException;
 import com.studywork.exception.ResourceNotFoundException;
 import com.studywork.repository.AssignmentRepository;
+import com.studywork.repository.SubmissionRepository;
 import com.studywork.repository.ClassMemberRepository;
 import com.studywork.repository.StudyPlanItemRepository;
 import com.studywork.repository.StudyPlanRepository;
@@ -63,6 +64,7 @@ public class PlannerService {
     private final ObjectMapper mapper;
     private final UserRepository users;
     private final AssignmentRepository assignments;
+    private final SubmissionRepository submissions;
     private final ClassMemberRepository memberships;
     private final StudyTaskRepository tasks;
     private final StudyPlanRepository plans;
@@ -70,7 +72,9 @@ public class PlannerService {
 
     public PlannerService(GeminiClient gemini, AiResponseParser parser, ObjectMapper mapper,
             UserRepository users, AssignmentRepository assignments, ClassMemberRepository memberships,
-            StudyTaskRepository tasks, StudyPlanRepository plans, StudyPlanItemRepository planItems) {
+            StudyTaskRepository tasks, StudyPlanRepository plans, StudyPlanItemRepository planItems,
+            SubmissionRepository submissions) {
+        this.submissions = submissions;
         this.gemini = gemini; this.parser = parser; this.mapper = mapper; this.users = users;
         this.assignments = assignments; this.memberships = memberships; this.tasks = tasks;
         this.plans = plans; this.planItems = planItems;
@@ -83,8 +87,13 @@ public class PlannerService {
                 .filter(m -> m.getStatus() == ClassMemberStatus.ACTIVE)
                 .filter(m -> m.getClassroom() != null && m.getClassroom().isActive())
                 .map(m -> m.getClassroom().getId()).collect(java.util.stream.Collectors.toSet());
-        return assignments.findByClassroomIdInAndStatus(new ArrayList<>(activeClassrooms), AssignmentStatus.PUBLISHED)
-                .stream().map(PlannerAssignmentResponse::from).toList();
+        if (activeClassrooms.isEmpty()) return List.of();
+        var published = assignments.findByClassroomIdInAndStatus(new ArrayList<>(activeClassrooms), AssignmentStatus.PUBLISHED);
+        if (published.isEmpty()) return List.of();
+        Set<UUID> submitted = new HashSet<>(submissions.findSubmittedAssignmentIds(student.getId(),
+                published.stream().map(Assignment::getId).toList()));
+        return published.stream().filter(a -> !submitted.contains(a.getId()))
+                .map(PlannerAssignmentResponse::from).toList();
     }
 
     /**

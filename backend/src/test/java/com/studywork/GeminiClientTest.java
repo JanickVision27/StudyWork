@@ -146,6 +146,16 @@ class GeminiClientTest {
     }
 
     @Test
+    void upstream503PreservesTemporaryUnavailability() {
+        responseStatus = 503;
+        responseBody = "busy";
+        assertThatThrownBy(() -> client(5000).generateContent("s", "u", true))
+                .isInstanceOfSatisfying(AiServiceException.class, failure ->
+                        assertThat(failure.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE))
+                .hasMessageContaining("temporarily unavailable");
+    }
+
+    @Test
     void upstream429RateLimitBecomes429() {
         responseStatus = 429;
         responseBody = "{\"error\":{\"message\":\"quota\"}}";
