@@ -1,3 +1,4 @@
+import { useNotificationChime } from './useNotificationChime'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, CheckCheck, Inbox } from 'lucide-react'
@@ -36,6 +37,8 @@ export default function NotificationBell() {
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   })
+
+  useNotificationChime(user?.id, unreadQuery.data?.unreadCount)
 
   const listQuery = useQuery({
     queryKey: ['notifications', user?.id, role],

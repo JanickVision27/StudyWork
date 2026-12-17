@@ -34,3 +34,31 @@ it('never reuses a fresh notification list or count across accounts', async () =
   expect(await screen.findByText('New submission')).toBeVisible()
   expect(screen.queryByText('Private reminder')).toBeNull()
 })
+
+it('chimes only on unread increases after interaction, not initial load, reads or account switches', async () => {
+  const { renderHook, fireEvent } = await import('@testing-library/react')
+  const { useNotificationChime } = await import('@/components/layout/useNotificationChime')
+  const start = vi.fn()
+  const close = vi.fn(async () => {})
+  vi.stubGlobal('AudioContext', class {
+    state = 'running'
+    currentTime = 0
+    close = close
+    createOscillator() { return { frequency: {}, start, stop() {}, connect: node => node } }
+    createGain() { return { connect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} } } }
+  })
+  try {
+    const { rerender, unmount } = renderHook(([id, n]) => useNotificationChime(id, n), { initialProps: ['a', undefined] })
+    fireEvent.click(document.body)
+    rerender(['a', 3])
+    rerender(['a', 2])
+    rerender(['a', 2])
+    rerender(['b', 8])
+    expect(start).not.toHaveBeenCalled()
+    rerender(['b', 9])
+    rerender(['b', 9])
+    expect(start).toHaveBeenCalledTimes(2) // two harmonics, one chime
+    unmount()
+    expect(close).toHaveBeenCalledOnce()
+  } finally { vi.unstubAllGlobals() }
+})
