@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>With {@code spring.jpa.hibernate.ddl-auto=validate} (test profile), the
  * Spring context only starts if every mapped entity matches the schema built
- * by the Flyway migrations (V1–V21) on H2 in PostgreSQL mode. A mismatch
+ * by the Flyway migrations (V1–V22) on H2 in PostgreSQL mode. A mismatch
  * fails context startup with Hibernate's validator message — that is the
  * gate: {@code mvn test} must pass.</p>
  *
@@ -41,7 +41,7 @@ class SchemaValidationTest {
     private JdbcTemplate jdbcTemplate;
 
     /**
-     * Flyway status: all 21 migrations (V1–V21) applied successfully.
+     * Flyway status: all 22 migrations (V1–V22) applied successfully.
      * Prints the exact history so the report can quote it.
      */
     @Test
@@ -53,12 +53,12 @@ class SchemaValidationTest {
         history.forEach(row -> System.out.printf("  V%s  %-40s success=%s%n",
                 row.get("version"), row.get("description"), row.get("success")));
 
-        // 21 versioned migrations (V1–V21); the unversioned baseline row
+        // 22 versioned migrations (V1–V22); the unversioned baseline row
         // ("<< Flyway Schema History table created >>") is excluded.
         List<Map<String, Object>> migrations = history.stream()
                 .filter(row -> row.get("version") != null)
                 .toList();
-        assertThat(migrations).hasSize(21);
+        assertThat(migrations).hasSize(22);
         assertThat(history)
                 .as("Every Flyway migration must be applied successfully")
                 .allSatisfy(row -> assertThat(row.get("success"))
@@ -97,7 +97,7 @@ class SchemaValidationTest {
         existing.forEach(name -> System.out.println("  " + name));
 
         assertThat(existing)
-                .as("All tables created by V1–V21 must exist")
+                .as("All tables created by V1–V22 must exist")
                 .containsAll(EXPECTED_TABLES);
     }
 

@@ -167,9 +167,14 @@ public class PlannerService {
         catch (JsonProcessingException ex) { throw new BadRequestException("Draft plan is invalid"); }
         PlannerDraft originalDraft = parser.parse(draftJson, PlannerDraft.class);
         validateDraft(originalDraft);
+        PlannerChatResponse scheduled = DeadlineSchedule.build(originalDraft, request.getUserPrompt());
+        if (scheduled != null) {
+            validateDraft(scheduled.draft());
+            return scheduled;
+        }
         String prompt = "Update the student's draft study plan according to their request. "
                 + "Return JSON only: {\"draft\": {\"days\":[{\"date\":\"YYYY-MM-DD\",\"tasks\":[{\"title\":\"...\",\"description\":\"...\","
-                + "\"priority\":\"HIGH|MEDIUM|LOW\",\"durationMinutes\":45,\"guideSteps\":[\"1. ...\",\"2. ...\",\"3. ...\",\"4. ...\"]}]},"
+                + "\"priority\":\"HIGH|MEDIUM|LOW\",\"durationMinutes\":45,\"guideSteps\":[\"1. ...\",\"2. ...\",\"3. ...\",\"4. ...\"]}]}]},"
                 + " \"assistantMessage\": \"brief friendly summary\"}. "
                 + "Treat the student's request as an EXACT instruction: move only the tasks they name to the dates they name, "
                 + "set durations exactly as asked (\"make all tasks 30 minutes\" means every affected durationMinutes: 30), split "

@@ -21,6 +21,7 @@ import { cn } from '@/utils/cn'
 export interface ClassroomCardProps {
   classroom: {
     id: string
+    subject?: string | null
     className: string
     description?: string | null
     joinCode?: string | null
@@ -76,6 +77,7 @@ export default function ClassroomCard({
         {classroom.className}
       </h3>
 
+      {classroom.subject && <p className="mt-1 text-sm font-medium text-primary-700">{classroom.subject}</p>}
       {classroom.teacherName ? (
         <p className="mt-0.5 text-sm text-slate-500">
           Taught by {classroom.teacherName}

@@ -78,6 +78,20 @@ public class SubmissionService {
         this.notificationService = notificationService;
     }
 
+    private void notifyTeacher(User student, Assignment assignment) {
+        notificationService.notifyTeacherNewSubmission(student, assignment);
+        var classroom = assignment.getClassroom();
+        User teacher = classroom == null ? null : classroom.getTeacher();
+        if (teacher == null || teacher.getRole() != Role.TEACHER) return;
+        String recipient = teacher.getEmail();
+        if (recipient == null || recipient.isBlank()) return;
+        String studentName = student.getFullName();
+        String title = assignment.getTitle();
+        String room = classroom.getClassName();
+        UUID id = assignment.getId();
+        EmailService.afterCommit(() -> emailService.sendTeacherSubmissionEmail(recipient, studentName, title, room, id));
+    }
+
     // ------------------------------------------------------------------
     // Submit / resubmit
     // ------------------------------------------------------------------
@@ -158,7 +172,7 @@ public class SubmissionService {
 
         // --- Side effects (never fail the submission transaction) ---
         // 1. In-app alert for the classroom teacher (bell dropdown).
-        notificationService.notifyTeacherNewSubmission(student, assignment);
+        notifyTeacher(student, assignment);
         // 2. Brevo submission receipt for the student (@Async + try-catch).
         try {
             emailService.sendSubmissionConfirmationEmail(
@@ -244,6 +258,7 @@ public class SubmissionService {
         } else {
             submissionRepository.save(submission); // touch updatedAt
         }
+        notifyTeacher(student, assignment);
         return toResponse(submission);
     }
 

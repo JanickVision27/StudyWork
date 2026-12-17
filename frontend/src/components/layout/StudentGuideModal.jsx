@@ -5,7 +5,7 @@ import { BookOpen, CalendarDays, ClipboardList, HelpCircle, School, Search, Spar
 const topics = [
   { route: 'assignments', icon: ClipboardList, title: 'Submitting assignments', steps: [
     ['Check the brief', 'Open Assignments and check the deadline and required format.'],
-    ['Prepare your answer', 'For TEXT, type in the editor. For FILE_UPLOAD, attach a ZIP under 50 MB. For BOTH, include text and a ZIP.'],
+    ['Prepare your answer', 'For TEXT, type in the editor. For File Upload, choose a ZIP, RAR, TAR.GZ or PDF up to 25 MB.'],
     ['Confirm receipt', 'Submit once, wait for confirmation and check the status and timestamp in My Submissions.'],
   ] },
   { route: 'submissions', icon: BookOpen, title: 'Viewing marks and feedback', steps: [

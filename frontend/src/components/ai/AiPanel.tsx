@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -77,6 +78,7 @@ export default function AiPanel({
   assignmentId,
   initialMode = 'explain',
 }: AiPanelProps) {
+  const navigate = useNavigate()
   const [mode, setMode] = useState<Mode>(initialMode)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -159,6 +161,11 @@ export default function AiPanel({
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
+          {mode === 'breakdown' && (
+            <Button variant="secondary" onClick={() => navigate(`/student/plans?assignment=${encodeURIComponent(assignmentId)}`)}>
+              Open in Study Planner
+            </Button>
+          )}
           {mode === 'breakdown' ? (
             <Button
               onClick={() => setConfirmOpen(true)}

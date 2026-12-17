@@ -100,6 +100,7 @@ class ClassroomServiceTest {
     private CreateClassroomRequest createRequest(String name) {
         CreateClassroomRequest r = new CreateClassroomRequest();
         r.setClassName(name);
+        r.setSubject("  Mathematics  ");
         return r;
     }
 
@@ -125,6 +126,7 @@ class ClassroomServiceTest {
         verify(classroomRepository).save(captor.capture());
         Classroom saved = captor.getValue();
         assertThat(saved.getClassName()).isEqualTo("Algebra");
+        assertThat(response.getSubject()).isEqualTo("Mathematics");
         assertThat(saved.getTeacher().getId()).isEqualTo(teacherA.getId());
         assertThat(saved.isActive()).isTrue();
         // 7 chars from the no-I/O alphabet, digits 2-9 only

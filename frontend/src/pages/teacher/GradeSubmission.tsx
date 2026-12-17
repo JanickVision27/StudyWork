@@ -164,8 +164,8 @@ export default function GradeSubmission() {
       // badge flips to GRADED with the saved marks immediately.
       await invalidate()
       const message = existing
-        ? 'Grade updated and notification email sent to student!'
-        : 'Grade saved and notification email sent to student!'
+        ? 'Grade updated.'
+        : 'Grade saved.'
       setSavedBanner(message)
       toast.success(message)
       window.setTimeout(() => setSavedBanner(null), 5000)

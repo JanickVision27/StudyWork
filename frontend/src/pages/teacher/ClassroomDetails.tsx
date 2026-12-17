@@ -47,6 +47,7 @@ const editSchema = z.object({
     .string()
     .min(1, 'Classroom name is required')
     .max(255, 'Max 255 characters'),
+  subject: z.string().trim().max(150, 'Max 150 characters'),
   description: z.string().max(1000, 'Max 1000 characters').optional(),
   isActive: z.boolean(),
 })
@@ -170,7 +171,8 @@ export default function ClassroomDetails() {
               />
             </div>
             <p className="mt-1 text-sm text-slate-500">
-              {classroom.description || 'No description yet.'}
+              {classroom.subject && <strong className="mr-2 text-primary-700">{classroom.subject}</strong>}
+              {classroom.description || (!classroom.subject && 'No description yet.')}
             </p>
             <p className="mt-2 text-xs text-slate-400">
               {classroom.memberCount} member{classroom.memberCount === 1 ? '' : 's'} ·
@@ -361,7 +363,7 @@ function EditClassroomModal({
   onSaved,
 }: {
   open: boolean
-  classroom: { id: string; className: string; description?: string | null; isActive: boolean }
+  classroom: { id: string; className: string; subject?: string | null; description?: string | null; isActive: boolean }
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
@@ -374,7 +376,7 @@ function EditClassroomModal({
     formState: { errors },
   } = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { className: '', description: '', isActive: true },
+    defaultValues: { className: '', subject: '', description: '', isActive: true },
   })
 
   const seedKey = classroom.id
@@ -382,6 +384,7 @@ function EditClassroomModal({
     if (!open) return
     reset({
       className: classroom.className,
+      subject: classroom.subject ?? '',
       description: classroom.description ?? '',
       isActive: classroom.isActive,
     })
@@ -392,6 +395,7 @@ function EditClassroomModal({
     mutationFn: (values: EditValues) =>
       classroomService.update(classroom.id, {
         className: values.className.trim(),
+        subject: values.subject.trim(),
         description: values.description?.trim() || undefined,
         isActive: values.isActive,
       }),
@@ -434,6 +438,8 @@ function EditClassroomModal({
           required
           {...register('className')}
         />
+        <Input label="Subject" placeholder="e.g. Software Engineering" maxLength={150}
+          error={errors.subject?.message} {...register('subject')} />
         <Textarea
           label="Description"
           rows={3}

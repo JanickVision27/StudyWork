@@ -49,11 +49,13 @@ const createSchema = z.object({
     .string()
     .min(1, 'Classroom name is required')
     .max(255, 'Max 255 characters'),
+  subject: z.string().trim().min(1, 'Subject is required').max(150, 'Max 150 characters'),
   description: z.string().max(1000, 'Max 1000 characters').optional(),
 })
 type CreateValues = z.infer<typeof createSchema>
 
 const editSchema = createSchema.extend({
+  subject: z.string().trim().max(150),
   isActive: z.boolean(),
 })
 type EditValues = z.infer<typeof editSchema>
@@ -109,6 +111,7 @@ export default function TeacherClassrooms() {
     const needle = search.trim().toLowerCase()
     return (
       classroom.className.toLowerCase().includes(needle) ||
+      classroom.subject?.toLowerCase().includes(needle) ||
       classroom.teacherName.toLowerCase().includes(needle)
     )
   })
@@ -327,13 +330,14 @@ function CreateClassroomModal({
     formState: { errors },
   } = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
-    defaultValues: { className: '', description: '' },
+    defaultValues: { className: '', subject: '', description: '' },
   })
 
   const mutation = useMutation({
     mutationFn: (values: CreateValues) =>
       classroomService.create({
         className: values.className.trim(),
+        subject: values.subject.trim(),
         description: values.description?.trim() || undefined,
       }),
     onSuccess: async (data) => {
@@ -438,6 +442,8 @@ function CreateClassroomModal({
             required
             {...register('className')}
           />
+          <Input required label="Subject" placeholder="e.g. Software Engineering" maxLength={150}
+            error={errors.subject?.message} {...register('subject')} />
           <Textarea
             label="Description"
             rows={3}
@@ -473,7 +479,7 @@ function EditClassroomModal({
     formState: { errors },
   } = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { className: '', description: '', isActive: true },
+    defaultValues: { className: '', subject: '', description: '', isActive: true },
   })
 
   // Reseed whenever a different classroom is opened for editing.
@@ -482,6 +488,7 @@ function EditClassroomModal({
     if (!classroom) return
     reset({
       className: classroom.className,
+      subject: classroom.subject ?? '',
       description: classroom.description ?? '',
       isActive: classroom.isActive,
     })
@@ -493,6 +500,7 @@ function EditClassroomModal({
     mutationFn: (values: EditValues) =>
       classroomService.update(classroom!.id, {
         className: values.className.trim(),
+        subject: values.subject.trim(),
         description: values.description?.trim() || undefined,
         isActive: values.isActive,
       }),
@@ -536,6 +544,8 @@ function EditClassroomModal({
           {...register('className')}
         />
 
+        <Input label="Subject" placeholder="e.g. Software Engineering" maxLength={150}
+          error={errors.subject?.message} {...register('subject')} />
         <Textarea
           label="Description"
           rows={3}

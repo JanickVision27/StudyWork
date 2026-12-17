@@ -1,0 +1,1 @@
+ALTER TABLE classrooms ADD COLUMN subject VARCHAR(150);

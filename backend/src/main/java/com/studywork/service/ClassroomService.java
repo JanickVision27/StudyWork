@@ -87,6 +87,7 @@ public class ClassroomService {
         Classroom classroom = new Classroom();
         classroom.setTeacher(teacher);
         classroom.setClassName(request.getClassName().trim());
+        if (request.getSubject() != null) classroom.setSubject(request.getSubject().trim());
         classroom.setDescription(request.getDescription());
         classroom.setJoinCode(generateUniqueJoinCode());
         classroom.setActive(true);
@@ -136,6 +137,7 @@ public class ClassroomService {
         if (request.getClassName() != null && !request.getClassName().isBlank()) {
             classroom.setClassName(request.getClassName().trim());
         }
+        if (request.getSubject() != null) classroom.setSubject(request.getSubject().trim());
         if (request.getDescription() != null) {
             classroom.setDescription(request.getDescription());
         }

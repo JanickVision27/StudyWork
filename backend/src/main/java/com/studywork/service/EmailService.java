@@ -16,6 +16,8 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.UUID;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.util.List;
 import java.util.Map;
 
@@ -151,21 +153,40 @@ public class EmailService {
         send(toEmailSafe(studentEmail), "Submission received: " + assignmentTitle, html);
     }
 
-    /**
-     * Grade published — highlighted score card plus teacher remarks and a
-     * button that opens the full evaluation in StudyWork.
-     */
+    /** Never email about a submission or grade that was rolled back. */
+    static void afterCommit(Runnable dispatch) {
+        Runnable safe = () -> {
+            try { dispatch.run(); }
+            catch (RuntimeException ex) { log.warn("Email dispatch failed: {}", ex.getClass().getSimpleName()); }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            safe.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { safe.run(); }
+        });
+    }
+
+    @Async
+    public void sendTeacherSubmissionEmail(String recipient, String student, String title, String room, UUID id) {
+        String url = frontendUrl.replaceFirst("/+$", "") + "/teacher/assignments/" + id + "/submissions";
+        send(recipient, "New assignment submission", shell("New submission",
+                "<p>" + escape(student) + " submitted <strong>" + escape(title) + "</strong> in "
+                        + escape(room) + ".</p><a href=\"" + escape(url) + "\">Review submissions</a>"));
+    }
+
     @Async
     public void sendGradePublishedEmail(String studentEmail, String studentName, String assignmentTitle,
-            String classroomName, int score, int maxScore, String feedback) {
-        int percent = maxScore > 0 ? (int) Math.round(score * 100.0 / maxScore) : 0;
+            String classroomName, BigDecimal score, BigDecimal maxScore, String feedback, boolean updated) {
+        int percent = maxScore.signum() > 0 ? (int) Math.round(score.doubleValue() * 100.0 / maxScore.doubleValue()) : 0;
         String tone = percent >= 70 ? "#047857" : percent >= 40 ? "#b45309" : "#b91c1c";
         String toneBg = percent >= 70 ? "#ecfdf5" : percent >= 40 ? "#fffbeb" : "#fef2f2";
         String html = shell(
-                "Your Grade Is Ready",
+                updated ? "Your marks have been updated" : "Your Grade Is Ready",
                 """
                 <p style="margin:0 0 12px;font-size:16px">Hi {{name}},</p>
-                <p style="margin:0 0 20px;color:#334155;font-size:15px;line-height:1.7">Your teacher has published the grade for <b>{{assignment}}</b> in <b>{{classroom}}</b>.</p>
+                <p style="margin:0 0 20px;color:#334155;font-size:15px;line-height:1.7">Your teacher has {{action}} the grade for <b>{{assignment}}</b> in <b>{{classroom}}</b>.</p>
                 <div style="text-align:center;padding:26px 16px;background:{{toneBg}};border:1px solid #e2e8f0;border-radius:14px">
                 <div style="font-size:13px;font-weight:600;letter-spacing:1.5px;color:#64748b;text-transform:uppercase">Score</div>
                 <div style="font-family:'Courier New',monospace;font-size:40px;font-weight:700;color:{{tone}};margin-top:6px">{{score}} / {{max}}</div>
@@ -180,6 +201,7 @@ public class EmailService {
                 </div>
                 """,
                 "{{name}}", escape(studentName))
+                .replace("{{action}}", updated ? "updated" : "published")
                 .replace("{{assignment}}", escape(assignmentTitle))
                 .replace("{{classroom}}", escape(classroomName))
                 .replace("{{score}}", String.valueOf(score))
@@ -188,8 +210,8 @@ public class EmailService {
                 .replace("{{tone}}", tone)
                 .replace("{{toneBg}}", toneBg)
                 .replace("{{feedback}}", escape(feedback == null || feedback.isBlank() ? "No remarks were added." : feedback))
-                .replace("{{appUrl}}", escape(frontendUrl));
-        send(toEmailSafe(studentEmail), "Grade published: " + assignmentTitle, html);
+                .replace("{{appUrl}}", escape(frontendUrl.replaceFirst("/+$", "") + "/student/submissions"));
+        send(toEmailSafe(studentEmail), (updated ? "Marks updated: " : "Grade published: ") + assignmentTitle, html);
     }
 
     /** Branded StudyWork shell (header + footer) around a body fragment. */
