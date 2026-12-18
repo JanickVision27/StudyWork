@@ -32,4 +32,7 @@ export interface PageParams {
 }
 
 /** Roles recognised by the backend (`com.studywork.enums.Role`). */
-export type Role = 'STUDENT' | 'TEACHER'
+export type Role = 'STUDENT' | 'TEACHER' | 'ADMIN'
+
+/** Administrator-controlled portal access state. */
+export type AccountStatus = 'PENDING' | 'APPROVED' | 'REJECTED'

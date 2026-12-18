@@ -75,6 +75,13 @@ export default function Login() {
         password: values.password,
       }, { remember: values.remember })
       dismissSessionExpired()
+      if (user.accountStatus === 'PENDING' || user.accountStatus === 'REJECTED') {
+        navigate('/approval-pending', {
+          replace: true,
+          state: { email: user.email, status: user.accountStatus },
+        })
+        return
+      }
 
       const state = location.state as LocationState | null
       const from = state?.from?.pathname
@@ -82,8 +89,23 @@ export default function Login() {
         from && from.startsWith('/') ? from : roleHomePath(user.role)
       navigate(target, { replace: true })
     } catch (error) {
-      if ((error as { requiresVerification?: boolean; email?: string })?.requiresVerification) {
-        navigate('/verify-otp', { state: { email: (error as { email?: string }).email ?? values.email.trim() } })
+      const failure = error as {
+        requiresVerification?: boolean
+        requiresApproval?: boolean
+        accountStatus?: 'PENDING' | 'REJECTED'
+        email?: string
+      }
+      if (failure?.requiresApproval) {
+        navigate('/approval-pending', {
+          state: {
+            email: failure.email ?? values.email.trim(),
+            status: failure.accountStatus ?? 'PENDING',
+          },
+        })
+        return
+      }
+      if (failure?.requiresVerification) {
+        navigate('/verify-otp', { state: { email: failure.email ?? values.email.trim() } })
         return
       }
       setSubmitError(loginErrorMessage(error))

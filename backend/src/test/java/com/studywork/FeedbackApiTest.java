@@ -1,5 +1,6 @@
 package com.studywork;
 
+import com.studywork.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,9 @@ class FeedbackApiTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private UserRepository users;
+
     private record Auth(String token, String email) {
     }
 
@@ -51,17 +55,8 @@ class FeedbackApiTest {
     }
 
     private Auth register(String role, String name) throws Exception {
-        String email = uniqueEmail();
-        String body = """
-                {"name":"%s","email":"%s","password":"password123","role":"%s"%s}
-                """.formatted(name, email, role,
-                "TEACHER".equals(role)
-                        ? ",\"invitationCode\":\"" + TEACHER_CODE + "\"" : "");
-        String response = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return new Auth(JsonPath.parse(response).read("$.data.token"), email);
+        var account = TestAccountSupport.register(mockMvc, users, role, name);
+        return new Auth(account.token(), account.email());
     }
 
     @BeforeEach
@@ -74,7 +69,7 @@ class FeedbackApiTest {
         String created = mockMvc.perform(post("/api/v1/classrooms")
                         .header("Authorization", "Bearer " + teacher.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"History 9\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"History 9\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         joinCode = JsonPath.parse(created).read("$.data.joinCode", String.class);

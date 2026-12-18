@@ -43,6 +43,7 @@ class OpenApiTest {
         Map<String, Object> paths = JsonPath.read(body, "$.paths");
         // every controller group is documented
         assertThat(paths.keySet()).anyMatch(p -> p.startsWith("/api/v1/auth"));
+        assertThat(paths.keySet()).anyMatch(p -> p.startsWith("/api/v1/admin"));
         assertThat(paths.keySet()).anyMatch(p -> p.startsWith("/api/v1/classrooms"));
         assertThat(paths.keySet()).anyMatch(p -> p.startsWith("/api/v1/assignments"));
         assertThat(paths.keySet()).anyMatch(p -> p.startsWith("/api/v1/submissions"));

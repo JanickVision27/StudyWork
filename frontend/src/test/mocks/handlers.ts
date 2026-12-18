@@ -28,6 +28,8 @@ export const student: UserResponse = {
   name: 'Asha Student',
   email: 'asha@example.com',
   role: 'STUDENT',
+  accountStatus: 'APPROVED',
+  emailVerified: true,
 }
 
 export const teacher: UserResponse = {
@@ -35,6 +37,8 @@ export const teacher: UserResponse = {
   name: 'Ravi Teacher',
   email: 'ravi@example.com',
   role: 'TEACHER',
+  accountStatus: 'APPROVED',
+  emailVerified: true,
 }
 
 export const assignment = {
@@ -53,9 +57,10 @@ export const assignment = {
 export const classroom = {
   id: 'c-1',
   teacherName: 'Ravi Teacher',
+  subject: 'Biology',
   className: 'Biology 101',
   description: 'Intro biology',
-  joinCode: 'ABC1234',
+  joinCode: 'BIOLOGY-ABC234',
   isActive: true,
   memberCount: 12,
   createdAt: '2030-01-01T10:00:00',
@@ -175,9 +180,28 @@ export const handlers = [
     ok({ token: 'jwt-token', tokenType: 'Bearer', expiresIn: 3600, user: student }),
   ),
 
-  http.post(`${BASE}/auth/register`, () =>
-    ok({ token: 'jwt-token', tokenType: 'Bearer', expiresIn: 3600, user: student }),
-  ),
+  http.post(`${BASE}/auth/register`, async ({ request }) => {
+    const body = await request.json() as { email: string }
+    return ok({
+      message: 'Registration initiated. Verify your email, then wait for administrator approval.',
+      email: body.email,
+      requiresVerification: true,
+      requiresApproval: true,
+    })
+  }),
+
+  http.post(`${BASE}/auth/verify-otp`, async ({ request }) => {
+    const body = await request.json() as { email: string }
+    return ok({
+      token: null,
+      tokenType: null,
+      expiresIn: 0,
+      requiresApproval: true,
+      user: { ...student, email: body.email, accountStatus: 'PENDING', emailVerified: true },
+    })
+  }),
+
+  http.post(`${BASE}/auth/resend-otp`, () => ok('New OTP sent successfully.')),
 
   http.post(`${BASE}/auth/forgot-password`, () =>
     ok({ message: 'Password reset code sent to your email.' }),

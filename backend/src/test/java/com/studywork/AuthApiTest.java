@@ -1,5 +1,9 @@
 package com.studywork;
 
+import com.jayway.jsonpath.JsonPath;
+import com.studywork.entity.User;
+import com.studywork.enums.AccountStatus;
+import com.studywork.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -10,202 +14,241 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * STEP 9 — auth API end-to-end tests: register / login / me / profile with
- * the full error contract (409 duplicate, 401 bad credentials and missing
- * token, 400 validation and invitation code).
- *
- * <p>Runs on H2 (test profile) with the real security filter chain, so the
- * JWT filter, entry point and BCrypt encoding are all exercised.</p>
- */
+/** Full HTTP tests for registration → email verification → admin approval → JWT. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AuthApiTest {
 
-    /** Test-profile invitation code (application-test.properties). */
     private static final String TEACHER_CODE = "TEST-TEACHER-CODE";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private UserRepository users;
 
     private static String uniqueEmail() {
         return "user-" + UUID.randomUUID() + "@studywork.test";
     }
 
-    private String registerStudent(String email, String password) throws Exception {
-        String body = """
-                {"name":"Test Student","email":"%s","password":"%s","role":"STUDENT"}
-                """.formatted(email, password);
+    private String registrationBody(String email, String password, String role, String invitation) {
+        return """
+                {"name":"Test User","email":"%s","password":"%s","role":"%s"%s}
+                """.formatted(email, password, role, invitation == null
+                ? "" : ",\"invitationCode\":\"" + invitation + "\"");
+    }
+
+    private String register(String email) throws Exception {
         String response = mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isCreated())
+                        .content(registrationBody(email, "password123", "STUDENT", null)))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.email").value(email))
+                .andExpect(jsonPath("$.data.requiresVerification").value(true))
+                .andExpect(jsonPath("$.data.requiresApproval").value(true))
+                .andExpect(jsonPath("$.data.token").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        User user = users.findByEmail(email).orElseThrow();
+        assertThat(user.getAccountStatus()).isEqualTo(AccountStatus.PENDING);
+        assertThat(user.isEmailVerified()).isFalse();
+        return response;
+    }
+
+    private String verify(String email) throws Exception {
+        String otp = users.findByEmail(email).orElseThrow().getVerificationOtp();
+        return mockMvc.perform(post("/api/v1/auth/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"otp\":\"" + otp + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private void setStatus(String email, AccountStatus status) {
+        User user = users.findByEmail(email).orElseThrow();
+        user.setAccountStatus(status);
+        users.saveAndFlush(user);
+    }
+
+    private String login(String email, String password) throws Exception {
+        return mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private String approvedToken(String email) throws Exception {
+        register(email);
+        mockMvc.perform(post("/api/v1/auth/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"otp\":\""
+                                + users.findByEmail(email).orElseThrow().getVerificationOtp() + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requiresApproval").value(true))
+                .andExpect(jsonPath("$.data.user.emailVerified").value(true))
+                .andExpect(jsonPath("$.data.token").doesNotExist());
+        setStatus(email, AccountStatus.APPROVED);
+        String response = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"password123\"}"))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.token").isNotEmpty())
                 .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.data.expiresIn").isNumber())
+                .andExpect(jsonPath("$.data.requiresApproval").value(false))
                 .andExpect(jsonPath("$.data.user.email").value(email))
-                .andExpect(jsonPath("$.data.user.role").value("STUDENT"))
+                .andExpect(jsonPath("$.data.user.accountStatus").value("APPROVED"))
                 .andReturn().getResponse().getContentAsString();
-        return com.jayway.jsonpath.JsonPath.parse(response).read("$.data.token");
-    }
-
-    // ---------- register ----------
-
-    @Test
-    void registerStudentReturnsTokenAndUser() throws Exception {
-        String email = uniqueEmail();
-        registerStudent(email, "password123");
+        return JsonPath.parse(response).read("$.data.token", String.class);
     }
 
     @Test
-    void registerDuplicateEmailReturns409() throws Exception {
-        String email = uniqueEmail();
-        registerStudent(email, "password123");
+    void registrationStartsVerificationWithoutCreatingSession() throws Exception {
+        register(uniqueEmail());
+    }
 
-        String body = """
-                {"name":"Dup","email":"%s","password":"password123","role":"STUDENT"}
-                """.formatted(email);
+    @Test
+    void duplicateVerifiedEmailReturns409() throws Exception {
+        String email = uniqueEmail();
+        approvedToken(email);
+
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content(registrationBody(email, "password123", "STUDENT", null)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test
-    void registerTeacherWithoutInvitationCodeReturns400() throws Exception {
-        String body = """
-                {"name":"T","email":"%s","password":"password123","role":"TEACHER"}
-                """.formatted(uniqueEmail());
-        mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false));
-    }
-
-    @Test
-    void registerTeacherWithInvitationCodeSucceeds() throws Exception {
+    void teacherInvitationCodeRemainsAnAdditionalRegistrationGate() throws Exception {
         String email = uniqueEmail();
-        String body = """
-                {"name":"Teacher","email":"%s","password":"password123","role":"TEACHER",
-                 "invitationCode":"%s"}
-                """.formatted(email, TEACHER_CODE);
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.user.role").value("TEACHER"));
+                        .content(registrationBody(email, "password123", "TEACHER", null)))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationBody(email, "password123", "TEACHER", TEACHER_CODE)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requiresVerification").value(true))
+                .andExpect(jsonPath("$.data.requiresApproval").value(true));
+        assertThat(users.findByEmail(email).orElseThrow().getRole().name()).isEqualTo("TEACHER");
     }
 
     @Test
-    void registerInvalidRoleReturns400() throws Exception {
-        String body = """
-                {"name":"X","email":"%s","password":"password123","role":"ROBOT"}
-                """.formatted(uniqueEmail());
+    void publicRegistrationCannotSelectAdminOrUnknownRole() throws Exception {
+        for (String role : new String[]{"ADMIN", "ROBOT"}) {
+            mockMvc.perform(post("/api/v1/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(registrationBody(uniqueEmail(), "password123", role, null)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false));
+        }
+    }
+
+    @Test
+    void weakPasswordReturns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content(registrationBody(uniqueEmail(), "short", "STUDENT", null)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test
-    void registerWeakPasswordReturns400() throws Exception {
-        String body = """
-                {"name":"X","email":"%s","password":"short","role":"STUDENT"}
-                """.formatted(uniqueEmail());
-        mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false));
-    }
-
-    // ---------- login ----------
-
-    @Test
-    void loginWithWrongPasswordReturns401() throws Exception {
+    void pendingUserCannotLoginBeforeOrAfterEmailVerification() throws Exception {
         String email = uniqueEmail();
-        registerStudent(email, "password123");
+        register(email);
 
-        String body = """
-                {"email":"%s","password":"wrong-password"}
-                """.formatted(email);
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.success").value(false));
+                        .content("{\"email\":\"" + email + "\",\"password\":\"password123\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.requiresVerification").value(true));
+
+        String verification = verify(email);
+        java.util.Map<String, Object> data = JsonPath.parse(verification).read("$.data", java.util.Map.class);
+        assertThat(data.get("token")).isNull();
+        assertThat(data.get("requiresApproval")).isEqualTo(true);
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"password123\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.requiresApproval").value(true))
+                .andExpect(jsonPath("$.accountStatus").value("PENDING"))
+                .andExpect(jsonPath("$.email").value(email));
     }
 
     @Test
-    void loginSuccessReturnsToken() throws Exception {
+    void rejectedUserCannotLogin() throws Exception {
         String email = uniqueEmail();
-        registerStudent(email, "password123");
+        register(email);
+        verify(email);
+        setStatus(email, AccountStatus.REJECTED);
 
-        String body = """
-                {"email":"%s","password":"password123"}
-                """.formatted(email);
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content("{\"email\":\"" + email + "\",\"password\":\"password123\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.requiresApproval").value(true))
+                .andExpect(jsonPath("$.accountStatus").value("REJECTED"));
+    }
+
+    @Test
+    void grandfatheredApprovedAccountReceivesTokenAfterOtp() throws Exception {
+        String email = uniqueEmail();
+        register(email);
+        setStatus(email, AccountStatus.APPROVED);
+
+        mockMvc.perform(post("/api/v1/auth/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"otp\":\""
+                                + users.findByEmail(email).orElseThrow().getVerificationOtp() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.token").isNotEmpty())
-                .andExpect(jsonPath("$.data.user.email").value(email));
-    }
-
-    // ---------- me ----------
-
-    @Test
-    void meWithoutTokenReturns401() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/me"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.success").value(false));
+                .andExpect(jsonPath("$.data.requiresApproval").value(false));
     }
 
     @Test
-    void meWithTokenReturnsCurrentUser() throws Exception {
+    void approvedUserCanAccessMeAndUpdateProfile() throws Exception {
         String email = uniqueEmail();
-        String token = registerStudent(email, "password123");
+        String token = approvedToken(email);
 
         mockMvc.perform(get("/api/v1/auth/me")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.email").value(email))
                 .andExpect(jsonPath("$.data.role").value("STUDENT"))
+                .andExpect(jsonPath("$.data.accountStatus").value("APPROVED"))
                 .andExpect(jsonPath("$.data.password").doesNotExist());
-    }
-
-    // ---------- profile ----------
-
-    @Test
-    void updateProfileChangesName() throws Exception {
-        String email = uniqueEmail();
-        String token = registerStudent(email, "password123");
 
         mockMvc.perform(put("/api/v1/auth/profile")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Renamed Student\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.name").value("Renamed Student"))
-                .andExpect(jsonPath("$.data.email").value(email));
+                .andExpect(jsonPath("$.data.name").value("Renamed Student"));
     }
 
     @Test
-    void protectedEndpointWithGarbageTokenReturns401() throws Exception {
+    void wrongPasswordAndMissingOrGarbageTokenReturn401() throws Exception {
+        String email = uniqueEmail();
+        approvedToken(email);
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"wrong-password\"}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/auth/me"))
+                .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/auth/me")
                         .header("Authorization", "Bearer not-a-real-token"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.success").value(false));
+                .andExpect(status().isUnauthorized());
     }
 }

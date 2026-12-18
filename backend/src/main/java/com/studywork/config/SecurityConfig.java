@@ -24,8 +24,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  *
  * <ul>
  *   <li>stateless JWT sessions, CSRF disabled, CORS enabled (CorsConfig),</li>
- *   <li>public: register, login, Swagger/OpenAPI, actuator health,</li>
- *   <li>everything else requires an authenticated token,</li>
+ *   <li>public: registration, login, OTP/password reset, Swagger/OpenAPI, health,</li>
+ *   <li>portal APIs require a verified, approved STUDENT or TEACHER; admin APIs
+ *       require ADMIN; shared profile/notification APIs allow all three roles,</li>
  *   <li>{@link JwtAuthenticationFilter} runs before the standard
  *       username/password filter,</li>
  *   <li>401 for unauthenticated ({@link AuthEntryPoint}) and 403 for
@@ -77,8 +78,18 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/uploads/**")
                         .permitAll()
-                        // Everything else requires a valid JWT.
-                        .anyRequest().authenticated())
+                        // The global administrator has a dedicated approval API,
+                        // not implicit student/teacher privileges.
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        // Shared account, profile and notification endpoints.
+                        .requestMatchers(
+                                "/api/v1/auth/me",
+                                "/api/v1/auth/profile",
+                                "/api/v1/users/**",
+                                "/api/v1/notifications/**")
+                        .hasAnyRole("ADMIN", "STUDENT", "TEACHER")
+                        // Every other portal API is for students and teachers only.
+                        .anyRequest().hasAnyRole("STUDENT", "TEACHER"))
                 // Register the JWT filter before the standard username/password filter.
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex

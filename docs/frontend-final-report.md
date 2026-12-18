@@ -5,15 +5,11 @@ Branch `arena/1b0bcb37-studywork` · 2026-12-11 · Node v22.22.3 · npm 10.9.8
 
 ---
 
-> **Current workspace verification (2026-12-11):** TypeScript check passed. The
-> test runner, Vite build, and a complete dev-server startup could not be verified
-> on this Windows machine because Windows Application Control blocks the required
-> native `.node` bindings. The attempted WASI fallback also could not resolve the
-> Windows entry paths. Vite printed its ready message once, but dependency scanning
-> failed afterward, so the frontend is **not confirmed running**. No browser-based
-> route, console, or backend workflow checks were completed. The historical results
-> below describe the earlier report environment and should not be read as results
-> from this current machine.
+> **Current workspace verification (2026-12-18):** all 9 Vitest files passed
+> (68 tests), both TypeScript project checks passed, and `npm run build` completed
+> successfully. Focused oxlint reported no errors. Backend compilation/tests and
+> live Postman flows were not executed in this environment. The dated results below
+> are historical report entries, not a substitute for the verification above.
 
 
 ## 1. Implemented features
@@ -157,23 +153,32 @@ Axios interceptor · errors normalised to `ApiError(message, status, errors)` ·
 ## 5. Authentication implementation
 
 ```
-Login/Register form  →  POST /auth/login|register  →  { token, expiresIn, user }
+Register form → POST /auth/register → { email, requiresVerification, requiresApproval }
+                   → POST /auth/verify-otp → approved: { token, expiresIn, user }
+                                           → pending/rejected: token = null
+Login form   → POST /auth/login → approved: { token, expiresIn, user }
         → persisted as studywork.session = { token, expiresAt, user }
              (localStorage; sessionStorage when "Remember me" is off)
-        → every request: Authorization: Bearer <token>
+        → protected requests: Authorization: Bearer <token>
 
 App boot: readSession() → status 'loading' → GET /auth/me → authenticated
                                    └─ 401 → clearSession() + studywork:unauthorized
                                             → redirect /login (state.from kept)
 ```
 
-* **Storage key** `studywork.session`; token refresh is not required (JWT, no
-  revocation endpoint) — a 401 anywhere re-routes to login.
+* **Storage key** `studywork.session`; token refresh is not required (JWT), and
+  approval is re-checked by the backend on every protected request. A protected
+  401 re-routes to login; public credential-form failures do not clear a cached
+  session or send its bearer token.
 * **Guards:** `ProtectedRoute` (anonymous → `/login`, restoring → spinner) and
-  `RoleBasedRoute role="STUDENT"|"TEACHER"` (wrong role → **your own**
-  dashboard, so `/teacher/*` is unreachable for a student and vice-versa).
-* **Roles are only STUDENT and TEACHER**; TEACHER registration additionally
-  requires the backend invitation code (`superRefine` in the Zod schema).
+  `RoleBasedRoute role="STUDENT"|"TEACHER"|"ADMIN"` (wrong role → **your own**
+  home, so portal areas are unreachable to the wrong role).
+* **Public registration roles are STUDENT and TEACHER**; TEACHER registration
+  additionally requires the backend invitation code (`superRefine` in the Zod
+  schema). ADMIN is provisioned only from backend environment variables.
+* New accounts are PENDING until email verification **and** administrator
+  approval. Tokenless registration/verification/login responses never create a
+  session; `/approval-pending` explains the current decision state.
 * Logout is client-side (`clearSession()` + navigate to `/login`).
 
 ---

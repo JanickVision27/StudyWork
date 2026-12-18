@@ -13,7 +13,8 @@ import type {
  *
  * `login` and OTP verification persist the session (token + absolute expiry + user)
  * so the app can restore itself on reload; `logout` is purely client-side
- * because the backend's stateless-JWT design has no revocation endpoint.
+ * because the backend's stateless-JWT design has no logout endpoint; account
+ * approval is still checked by the backend on every protected request.
  *
  * `remember` (login only) picks the storage bucket:
  *   true  → localStorage  (survives restarts)
@@ -103,6 +104,12 @@ export const authService = {
 
 /** Persist an auth payload using the backend's `expiresIn` (seconds). */
 function persist(auth: AuthResponse, remember: boolean): void {
+  // A tokenless verification/approval response must not leave an older user's
+  // session attached to the browser while the pending-account page is shown.
+  if (!auth.token || auth.requiresApproval) {
+    clearSession()
+    return
+  }
   writeSession(
     {
       token: auth.token,

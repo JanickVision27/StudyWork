@@ -3,6 +3,7 @@ import { BookOpen, Hash, Users } from 'lucide-react'
 import Badge from '@/components/common/Badge'
 import Card from '@/components/common/Card'
 import { cn } from '@/utils/cn'
+import type { Role } from '@/types/common'
 
 /**
  * ClassroomCard — one classroom in the student/teacher grid.
@@ -14,7 +15,7 @@ import { cn } from '@/utils/cn'
  *               memberCount, teacherName?, createdAt }
  * action    : trailing controls (Open / Edit / Delete / Copy code)
  * onClick   : whole-card navigation
- * showJoinCode: renders the 7-char code with a copy button (teacher view)
+ * showJoinCode: renders the subject-based code with a copy button (teacher view)
  *
  * Variants: 'default' | 'compact' (denser, no description).
  */
@@ -31,7 +32,7 @@ export interface ClassroomCardProps {
     createdAt?: string
   }
   /** Role of the viewer — students never see the join code. */
-  viewerRole?: 'STUDENT' | 'TEACHER'
+  viewerRole?: Role
   action?: ReactNode
   onClick?: () => void
   variant?: 'default' | 'compact'
@@ -57,7 +58,7 @@ export default function ClassroomCard({
         </span>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {canSeeCode ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-slate-700">
+            <span className="inline-flex max-w-full items-center gap-1 break-all rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-slate-700">
               <Hash className="h-3 w-3" aria-hidden="true" />
               {classroom.joinCode}
             </span>

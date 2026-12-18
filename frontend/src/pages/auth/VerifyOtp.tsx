@@ -34,6 +34,14 @@ export default function VerifyOtp() {
     setBusy(true)
     try {
       const user = await verifyOtp(email.trim(), otp)
+      if (user.accountStatus === 'PENDING' || user.accountStatus === 'REJECTED') {
+        toast.success('Email verified. Your account now needs an administrator decision.')
+        navigate('/approval-pending', {
+          replace: true,
+          state: { email: email.trim(), status: user.accountStatus },
+        })
+        return
+      }
       toast.success('Email verified. Welcome to StudyWork!')
       navigate(roleHomePath(user.role), { replace: true })
     } catch (failure) {

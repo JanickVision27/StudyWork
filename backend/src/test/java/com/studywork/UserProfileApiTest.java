@@ -2,6 +2,7 @@ package com.studywork;
 
 import com.jayway.jsonpath.JsonPath;
 import com.studywork.entity.User;
+import com.studywork.enums.AccountStatus;
 import com.studywork.enums.Role;
 import com.studywork.repository.UserRepository;
 import org.junit.jupiter.api.AfterAll;
@@ -58,7 +59,7 @@ class UserProfileApiTest {
     private UserRepository users;
 
     @Test
-    @WithMockUser(username = EMAIL)
+    @WithMockUser(username = EMAIL, roles = "TEACHER")
     void updateProfileAcceptsContactAndDepartmentDetails() throws Exception {
         createUser();
 
@@ -81,7 +82,7 @@ class UserProfileApiTest {
     }
 
     @Test
-    @WithMockUser(username = EMAIL)
+    @WithMockUser(username = EMAIL, roles = "TEACHER")
     void uploadedAvatarIsServedFromItsReturnedUploadsUrl() throws Exception {
         createUser();
         MockMultipartFile file = new MockMultipartFile("file", "avatar.png", "image/png", PNG);
@@ -106,6 +107,7 @@ class UserProfileApiTest {
         user.setEmail(EMAIL);
         user.setPassword("not-used-by-this-test");
         user.setRole(Role.TEACHER);
+        user.setAccountStatus(AccountStatus.APPROVED);
         user.setEmailVerified(true);
         users.saveAndFlush(user);
     }

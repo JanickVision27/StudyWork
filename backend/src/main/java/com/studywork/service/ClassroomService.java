@@ -11,6 +11,7 @@ import com.studywork.entity.Classroom;
 import com.studywork.entity.User;
 import com.studywork.enums.ClassMemberStatus;
 import com.studywork.enums.Role;
+import com.studywork.exception.BadRequestException;
 import com.studywork.exception.BusinessRuleException;
 import com.studywork.exception.DuplicateResourceException;
 import com.studywork.exception.ForbiddenException;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -42,17 +44,19 @@ import java.util.UUID;
  *       student (otherwise 403).</li>
  * </ul>
  *
- * <p>Join codes are generated server-side: 7 characters (spec: 6–8) from an
- * uppercase-alphanumeric alphabet without ambiguous glyphs (0/O, 1/I),
- * re-rolled until unique (assumption documented).</p>
+ * <p>New join codes use a readable subject prefix, a dash, and six random
+ * characters (for example {@code MATHS-7K2P9X}). The database uniqueness
+ * constraint remains the final guard against duplicates. Legacy codes remain
+ * valid, and editing a subject never changes an existing classroom's code.</p>
  */
 @Service
 public class ClassroomService {
 
-    /** Unambiguous uppercase alphabet (no 0, O, 1, I, L). */
+    /** Unambiguous suffix alphabet (no 0, O, 1, I, L). */
     private static final char[] JOIN_CODE_ALPHABET =
-            "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
-    private static final int JOIN_CODE_LENGTH = 7;
+            "ABCDEFGHJKMNPQRSTUVWXYZ23456789".toCharArray();
+    private static final int JOIN_CODE_SUFFIX_LENGTH = 6;
+    private static final int JOIN_CODE_PREFIX_MAX_LENGTH = 24;
     private static final int JOIN_CODE_MAX_ATTEMPTS = 100;
 
     private final ClassroomRepository classroomRepository;
@@ -84,12 +88,16 @@ public class ClassroomService {
         User teacher = requireUser(email);
         requireRole(teacher, Role.TEACHER, "Only teachers can create classrooms");
 
+        if (request.getSubject() == null || request.getSubject().isBlank()) {
+            throw new BadRequestException("Subject is required to create a recognizable join code");
+        }
+        String subject = request.getSubject().trim();
         Classroom classroom = new Classroom();
         classroom.setTeacher(teacher);
         classroom.setClassName(request.getClassName().trim());
-        if (request.getSubject() != null) classroom.setSubject(request.getSubject().trim());
+        classroom.setSubject(subject);
         classroom.setDescription(request.getDescription());
-        classroom.setJoinCode(generateUniqueJoinCode());
+        classroom.setJoinCode(generateUniqueJoinCode(subject));
         classroom.setActive(true);
 
         Classroom saved = classroomRepository.save(classroom);
@@ -100,6 +108,9 @@ public class ClassroomService {
     @Transactional(readOnly = true)
     public List<ClassroomResponse> getClassrooms(String email) {
         User user = requireUser(email);
+        if (user.getRole() == Role.ADMIN) {
+            throw new ForbiddenException("Administrators cannot access portal classrooms");
+        }
 
         List<Classroom> classrooms;
         if (user.getRole() == Role.TEACHER) {
@@ -201,7 +212,7 @@ public class ClassroomService {
         User student = requireUser(email);
         requireRole(student, Role.STUDENT, "Only students can join classrooms");
 
-        String code = request.getJoinCode().trim().toUpperCase();
+        String code = request.getJoinCode().trim().toUpperCase(Locale.ROOT);
         Classroom classroom = classroomRepository.findByJoinCode(code)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Invalid join code: no classroom matches '" + code + "'"));
@@ -307,21 +318,31 @@ public class ClassroomService {
         return submissionRepository.countByAssignmentId(assignment.getId()) > 0;
     }
 
-    /**
-     * Generates a unique join code (server-side only, never client input).
-     */
-    private String generateUniqueJoinCode() {
+    /** Generates a subject-readable, server-side unique join code. */
+    private String generateUniqueJoinCode(String subject) {
+        String prefix = joinCodePrefix(subject);
         for (int attempt = 0; attempt < JOIN_CODE_MAX_ATTEMPTS; attempt++) {
-            StringBuilder code = new StringBuilder(JOIN_CODE_LENGTH);
-            for (int i = 0; i < JOIN_CODE_LENGTH; i++) {
-                code.append(JOIN_CODE_ALPHABET[secureRandom.nextInt(JOIN_CODE_ALPHABET.length)]);
+            StringBuilder suffix = new StringBuilder(JOIN_CODE_SUFFIX_LENGTH);
+            for (int i = 0; i < JOIN_CODE_SUFFIX_LENGTH; i++) {
+                suffix.append(JOIN_CODE_ALPHABET[secureRandom.nextInt(JOIN_CODE_ALPHABET.length)]);
             }
-            String candidate = code.toString();
+            String candidate = prefix + "-" + suffix;
             if (!classroomRepository.existsByJoinCode(candidate)) {
                 return candidate;
             }
         }
         throw new BusinessRuleException(
                 "Could not generate a unique join code, please retry");
+    }
+
+    /** Keeps the full normalized subject where practical, shortening only very long names. */
+    static String joinCodePrefix(String subject) {
+        String normalized = java.text.Normalizer.normalize(
+                        subject == null ? "" : subject, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toUpperCase(Locale.ROOT)
+                .replaceAll("[^A-Z0-9]", "");
+        if (normalized.isEmpty()) normalized = "CLASS";
+        return normalized.substring(0, Math.min(JOIN_CODE_PREFIX_MAX_LENGTH, normalized.length()));
     }
 }

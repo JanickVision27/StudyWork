@@ -10,13 +10,13 @@ import { classroomService } from '@/services/classroomService'
 import { getStatus, isNetworkError } from '@/services/api'
 
 /**
- * JoinClassroomModal — student enrolment by 6–8 character join code.
+ * JoinClassroomModal — student enrolment by subject-based or legacy join code.
  *
  * Behaviour
  * ---------
- * - input is auto-uppercased and stripped of whitespace/dashes as you type
- *   (the backend upper-cases too, but this keeps the visible value honest)
- * - submit is disabled until the code is 6–8 characters (backend `@Size`)
+ * - input is auto-uppercased and stripped of whitespace, but preserves the dash
+ *   in new codes such as MATHS-7K2P9X
+ * - submit accepts 6–40 characters; older codes without a dash remain valid
  * - success → toast "Joined successfully" and the classrooms query is
  *   invalidated so the list refreshes immediately
  *
@@ -34,7 +34,7 @@ export interface JoinClassroomModalProps {
 
 /** Normalise whatever the user typed into a valid join code shape. */
 function normalise(value: string): string {
-  return value.replace(/[\s-]/g, '').toUpperCase().slice(0, 8)
+  return value.replace(/\s/g, '').toUpperCase().slice(0, 40)
 }
 
 export function mapJoinError(error: unknown): string {
@@ -78,12 +78,13 @@ export default function JoinClassroomModal({
   })
 
   const trimmed = code.trim()
-  const valid = trimmed.length >= 6 && trimmed.length <= 8
+  const valid = trimmed.length >= 6 && trimmed.length <= 40 &&
+    /^[A-Z0-9]+(?:-[A-Z0-9]+)?$/.test(trimmed)
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!valid) {
-      setError('Enter the 6–8 character join code from your teacher')
+      setError('Enter the complete join code from your teacher, including its dash if shown')
       return
     }
     setError(null)
@@ -122,18 +123,18 @@ export default function JoinClassroomModal({
             setCode(normalise(event.target.value))
             if (error) setError(null)
           }}
-          placeholder="ABC1234"
+          placeholder="MATHS-7K2P9X"
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          maxLength={8}
-          containerClassName="[&_input]:font-mono [&_input]:tracking-[0.3em]"
+          maxLength={40}
+          containerClassName="[&_input]:font-mono [&_input]:tracking-[0.12em]"
           leftIcon={<Hash className="h-4 w-4" aria-hidden="true" />}
           error={error ?? undefined}
           hint={
             error
               ? undefined
-              : '6–8 characters, usually shown on your teacher’s classroom card.'
+              : 'Include the subject prefix and dash, for example MATHS-7K2P9X. Older codes without a dash still work.'
           }
           required
         />

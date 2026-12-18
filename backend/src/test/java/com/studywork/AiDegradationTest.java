@@ -1,5 +1,6 @@
 package com.studywork;
 
+import com.studywork.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,35 +33,17 @@ class AiDegradationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private UserRepository users;
+
     private String registerStudent() throws Exception {
-        String email = "user-" + UUID.randomUUID() + "@studywork.test";
-        String body = """
-                {"name":"No Key","email":"%s","password":"password123","role":"STUDENT"}
-                """.formatted(email);
-        String response = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.parse(response).read("$.data.token", String.class);
+        return TestAccountSupport.registerToken(mockMvc, users, "STUDENT", "No Key");
     }
 
     @Test
     void coreApiStillWorksWithoutGeminiKey() throws Exception {
-        // registration (the setup above) already proved 201; login works too
-        String email = "login-" + UUID.randomUUID() + "@studywork.test";
-        mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"L\",\"email\":\"" + email
-                                + "\",\"password\":\"password123\",\"role\":\"STUDENT\"}"))
-                .andExpect(status().isCreated());
-        mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email
-                                + "\",\"password\":\"password123\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.token").isNotEmpty());
-
-        // non-AI features keep working: study tasks
+        // The shared fixture completes registration, OTP, approval and login.
+        // Non-AI features keep working: study tasks.
         String token = registerStudent();
         mockMvc.perform(post("/api/v1/study-tasks")
                         .header("Authorization", "Bearer " + token)

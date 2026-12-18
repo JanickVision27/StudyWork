@@ -1,5 +1,6 @@
 package com.studywork;
 
+import com.studywork.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ class AssignmentApiTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private UserRepository users;
+
     private record Auth(String token, String email) {
     }
 
@@ -50,17 +54,8 @@ class AssignmentApiTest {
     }
 
     private Auth register(String role, String name) throws Exception {
-        String email = uniqueEmail();
-        String body = """
-                {"name":"%s","email":"%s","password":"password123","role":"%s"%s}
-                """.formatted(name, email, role,
-                "TEACHER".equals(role)
-                        ? ",\"invitationCode\":\"" + TEACHER_CODE + "\"" : "");
-        String response = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return new Auth(JsonPath.parse(response).read("$.data.token"), email);
+        var account = TestAccountSupport.register(mockMvc, users, role, name);
+        return new Auth(account.token(), account.email());
     }
 
     /** Creates a classroom for the given teacher and returns its id. */
@@ -68,7 +63,7 @@ class AssignmentApiTest {
         String response = mockMvc.perform(post("/api/v1/classrooms")
                         .header("Authorization", "Bearer " + owner.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"" + name + "\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"" + name + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String code = JsonPath.parse(response).read("$.data.joinCode", String.class);

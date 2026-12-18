@@ -50,15 +50,37 @@ From `SecurityConfig`:
 |---|---|
 | `POST /api/v1/auth/register` | requires valid JWT |
 | `POST /api/v1/auth/login` | |
+| `POST /api/v1/auth/verify-otp` | |
+| `POST /api/v1/auth/resend-otp` | |
+| `POST /api/v1/auth/forgot-password` | |
+| `POST /api/v1/auth/reset-password` | |
 | `/swagger-ui/**`, `/swagger-ui.html`, `/v3/api-docs/**` | |
 | `/actuator/health` | |
 
 Sessions are **stateless** — there is **no logout endpoint**; logging out is a
 client-side operation (delete token). *(assumption documented in code)*
 
-### 2.3 Token response structure
+### 2.3 Registration and token response structures
 
-`AuthResponse` (returned by **register** and **login**):
+Registration is tokenless and returns `200` with `RegistrationResponse`:
+
+```jsonc
+{
+  "success": true,
+  "message": "Registration initiated. Verify your email, then wait for administrator approval.",
+  "data": {
+    "message": "Registration initiated. Verify your email, then wait for administrator approval.",
+    "email": "ada@example.com",
+    "requiresVerification": true,
+    "requiresApproval": true
+  },
+  "errors": null
+}
+```
+
+`AuthResponse` is returned by **login** and **verify-otp**. Approved, verified
+users receive a token; a verified user awaiting an administrator decision gets
+`token: null`, `tokenType: null`, `expiresIn: 0`, and `requiresApproval: true`.
 
 ```jsonc
 {
@@ -68,11 +90,14 @@ client-side operation (delete token). *(assumption documented in code)*
     "token": "eyJhbGciOiJIUzI1NiJ9...",
     "tokenType": "Bearer",
     "expiresIn": 86400,             // SECONDS until expiry (default 24h = 86400 s)
+    "requiresApproval": false,
     "user": {
       "id": "3f9c...-uuid",
       "name": "Ada Lovelace",
       "email": "ada@example.com",
-      "role": "STUDENT",            // "STUDENT" | "TEACHER"
+      "role": "STUDENT",            // "STUDENT" | "TEACHER" | "ADMIN"
+      "accountStatus": "APPROVED", // "PENDING" | "APPROVED" | "REJECTED"
+      "emailVerified": true,
       "createdAt": "2026-12-11T04:00:00",   // UTC, ISO-8601, no offset
       "updatedAt": "2026-12-11T04:00:00"
     }
@@ -95,10 +120,12 @@ client-side operation (delete token). *(assumption documented in code)*
 ### 2.4 Storing the token (frontend strategy)
 
 *(assumption, documented)* — store `{ token, expiresAt, user }` in
-`localStorage` under `studywork.auth`. `expiresAt = Date.now() + expiresIn*1000`.
-On app boot, if `expiresAt <= now`, treat as expired and clear. On any **401**
-response, clear storage and redirect to `/login` with a
-“Session expired, please log in again” notice.
+`localStorage` under `studywork.session` (or `sessionStorage` when “remember me”
+is off). `expiresAt = Date.now() + expiresIn*1000`. On app boot, if
+`expiresAt <= now`, treat as expired and clear. On a protected endpoint's
+**401**, clear storage and redirect to `/login` with a “Session expired, please
+log in again” notice. Public credential-form failures leave any cached session
+untouched and do not attach its bearer token to the public request.
 
 ---
 
@@ -138,8 +165,8 @@ Validation errors are formatted **`"field: message"`** and sorted
 | HTTP | Meaning | Typical `message` |
 |---|---|---|
 | **400** | Bad request / bean-validation failure / malformed JSON | `Validation failed`, `Malformed request body`, `Email must be valid` |
-| **401** | Missing/invalid/expired JWT **or** bad login credentials | `Invalid email or password`, `Invalid or expired token`, `Authentication failed` |
-| **403** | Authenticated but wrong role / not owner / not enrolled | `Only students can submit assignments` |
+| **401** | Missing/invalid/expired/unapproved JWT **or** bad login credentials | `Invalid email or password`, `Invalid or expired token`, `Authentication failed` |
+| **403** | Wrong role / not owner / not enrolled, or an unverified/pending/rejected **login** | `Only students can submit assignments`, `Email not verified`, `Account approval required` |
 | **404** | Not found **or deliberately hidden** (existence must not leak) | `Assignment not found: <uuid>`, `Invalid join code: no classroom matches 'X'` |
 | **409** | Duplicate resource / unique-constraint violation | `A user with this email already exists` |
 | **422** | Business-rule violation | `Only draft assignments can be published (current status: PUBLISHED)` |
@@ -147,6 +174,14 @@ Validation errors are formatted **`"field: message"`** and sorted
 | **502 / 504** | Gemini upstream failure / timeout | (AI) |
 | **503** | **AI disabled** — `GEMINI_API_KEY` not configured | `AI service is disabled…` |
 | **500** | Unhandled (no stack trace exposed) | `Internal server error` |
+
+Unverified login returns **403** with `requiresVerification: true` and `email`.
+Pending/rejected login returns **403** with `requiresApproval: true`,
+`accountStatus`, and `email`; bad credentials remain **401**. These flags are
+at the top level of the error body so the frontend can route to the appropriate
+verification or approval page. By contrast, an existing JWT whose account later
+becomes unverified, pending, or rejected is not authenticated; its next protected
+request returns **401**.
 
 **Frontend rule:** always read `errors[0] ?? message` from the body; if the body
 is not JSON (network down), show `Unable to connect to server`.
@@ -179,10 +214,13 @@ whitelisted `sort` param (see §9.6).
 |---|---|
 | `STUDENT` | joins classrooms, submits work, personal tasks/plans, AI features |
 | `TEACHER` | owns classrooms/assignments, grades, teacher dashboard |
+| `ADMIN` | environment-provisioned global administrator; reviews account approval only |
 
 Role comes from `data.user.role` / `GET /auth/me`. The backend enforces roles
-server-side (`@PreAuthorize`-style checks in services); the frontend only uses
-role to pick routes/UI. Wrong role → **403**, never 404.
+server-side (`@PreAuthorize`-style checks in services and `SecurityConfig`);
+the frontend only uses role to pick routes/UI. Wrong role → **403**, never 404.
+Public registration accepts only STUDENT or TEACHER; ADMIN is never a
+client-selectable registration role.
 
 ---
 
@@ -195,29 +233,59 @@ role to pick routes/UI. Wrong role → **403**, never 404.
 
 | # | Method | Path | Role | Request body | `data` |
 |---|---|---|---|---|---|
-| 1 | POST | `/auth/register` | **public** | `RegisterRequest` → `name` (req, ≤255), `email` (req, valid), `password` (req, 8–72 chars), `role` (`"STUDENT"`\|`"TEACHER"`, req), `invitationCode` (string, **required for TEACHER**) | `AuthResponse` (201) |
-| 2 | POST | `/auth/login` | **public** | `LoginRequest` → `email` (req), `password` (req) | `AuthResponse` |
-| 3 | GET | `/auth/me` | any authenticated | — | `UserResponse` |
-| 4 | PUT | `/auth/profile` | any authenticated | `UpdateProfileRequest` → `name` (≤255, optional) | `UserResponse` |
+| 1 | POST | `/auth/register` | **public** | `RegisterRequest` → `name` (req, ≤255), `email` (req, valid), `password` (req, 8–72 chars), `role` (`"STUDENT"`\|`"TEACHER"`, req), `invitationCode` (string, **required for TEACHER**) | `RegistrationResponse` (200), no token |
+| 2 | POST | `/auth/verify-otp` | **public** | `VerifyOtpRequest` → `email`, `otp` | `AuthResponse`; token only when approved |
+| 3 | POST | `/auth/resend-otp` | **public** | `EmailRequest` → `email` | confirmation message |
+| 4 | POST | `/auth/forgot-password` | **public** | `ForgotPasswordRequest` → `email` | reset-code confirmation |
+| 5 | POST | `/auth/reset-password` | **public** | `ResetPasswordRequest` → `email`, `otp`, `newPassword` | reset confirmation |
+| 6 | POST | `/auth/login` | **public** | `LoginRequest` → `email` (req), `password` (req) | `AuthResponse`; approved users only receive a token |
+| 7 | GET | `/auth/me` | any authenticated | — | `UserResponse` |
+| 8 | PUT | `/auth/profile` | any authenticated | `UpdateProfileRequest` → profile fields | `UserResponse` |
+| 9 | PUT | `/users/profile` | any authenticated | same profile payload | `UserResponse` |
+
+New accounts start **PENDING**. Registration sends an email OTP; verification
+marks the email verified but does not approve the account. An administrator
+must approve the verified account before login/JWT access is granted. Existing
+accounts grandfathered by V23 retain their approved status.
 
 Register errors: `409 A user with this email already exists` ·
 `400 A valid teacher invitation code is required for teacher registration` ·
 `400 Role is required (STUDENT or TEACHER)` · `400 Invalid role: must be STUDENT or TEACHER`.
-Login errors: `401 Invalid email or password`.
+Login errors: `401 Invalid email or password`; unverified email → `403` with
+`requiresVerification: true`; pending/rejected approval → `403` with
+`requiresApproval: true` and `accountStatus`.
 Email is lower-cased/trimmed server-side.
+
+### 7.1a Administration — `AdminController`
+
+| Method | Path | Role | Request | `data` |
+|---|---|---|---|---|
+| GET | `/admin/users` | **ADMIN** | — | `UserResponse[]` for STUDENT/TEACHER accounts |
+| PATCH | `/admin/users/{userId}/approval` | **ADMIN** | `ReviewAccountRequest` → `status`: `APPROVED` or `REJECTED` | updated `UserResponse` |
+
+Approval requires a verified email. Rejection blocks subsequent JWT
+authentication. The initial ADMIN is created/promoted only from `ADMIN_EMAIL`
+and `ADMIN_PASSWORD` (with optional `ADMIN_NAME`); there is no default admin
+password or public admin-registration endpoint.
 
 ### 7.2 Classrooms — `ClassroomController`
 
 | # | Method | Path | Role | Request body / params | `data` |
 |---|---|---|---|---|---|
-| 5 | POST | `/classrooms` | **TEACHER** | `CreateClassroomRequest` → `className` (req, ≤255), `description` (opt) | `ClassroomResponse` (201) — server generates 7-char `joinCode` |
-| 6 | GET | `/classrooms` | authenticated | — | `ClassroomResponse[]` (student: enrolled; teacher: owned) |
-| 7 | POST | `/classrooms/join` | **STUDENT** | `JoinClassroomRequest` → `joinCode` (req, 6–8 chars) | `ClassroomResponse` |
+| 5 | POST | `/classrooms` | **TEACHER** | `CreateClassroomRequest` → `className` (req, ≤255), `subject` (req, ≤150), `description` (opt) | `ClassroomResponse` (201) — server generates a unique subject-prefixed `joinCode` |
+| 6 | GET | `/classrooms` | STUDENT or TEACHER | — | `ClassroomResponse[]` (student: enrolled; teacher: owned) |
+| 7 | POST | `/classrooms/join` | **STUDENT** | `JoinClassroomRequest` → `joinCode` (req, 6–40 chars) | `ClassroomResponse` |
 | 8 | GET | `/classrooms/{id}` | owner teacher **or** enrolled student | — | `ClassroomResponse` |
-| 9 | PUT | `/classrooms/{id}` | **owner TEACHER** | `UpdateClassroomRequest` → `className?`, `description?`, `isActive?` (bool) | `ClassroomResponse` |
+| 9 | PUT | `/classrooms/{id}` | **owner TEACHER** | `UpdateClassroomRequest` → `className?`, `subject?`, `description?`, `isActive?` (bool) | `ClassroomResponse` |
 | 10 | DELETE | `/classrooms/{id}` | **owner TEACHER** | — | `ClassroomResponse` (deactivates instead when it has assignments) |
 | 11 | GET | `/classrooms/{id}/members` | **owner TEACHER** | — | `ClassMemberResponse[]` |
 | 12 | DELETE | `/classrooms/{id}/members/{studentId}` | **owner TEACHER** | — | `null` |
+
+New join codes have the form `SUBJECT-XXXXXX`: the normalized subject prefix
+is uppercase alphanumeric (maximum 24 characters), followed by a dash and six
+characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. The database column allows
+40 characters and enforces uniqueness. Legacy alphanumeric codes remain valid;
+changing a classroom subject does not regenerate its existing code.
 
 Join errors: `404 Invalid join code: no classroom matches 'X'` ·
 `409 You are already a member of this classroom` ·

@@ -1,9 +1,6 @@
-import type { Role } from './common'
+import type { AccountStatus, Role } from './common'
 
-/**
- * Authentication types — `AuthController` / `AuthService`
- * (see `docs/api-integration.md` §7.1).
- */
+/** Authentication types shared by the backend auth and admin endpoints. */
 
 /** Safe user DTO (backend `UserResponse`) — never contains a password. */
 export interface UserResponse {
@@ -11,6 +8,8 @@ export interface UserResponse {
   name: string
   email: string
   role: Role
+  accountStatus?: AccountStatus
+  emailVerified?: boolean
   profileImageUrl?: string | null
   phoneNumber?: string | null
   bio?: string | null
@@ -31,24 +30,22 @@ export interface UserResponse {
   updatedAt?: string
 }
 
-/**
- * Token payload (backend `AuthResponse`).
- *
- * `expiresIn` is in **SECONDS** (backend: `app.jwt.expiration / 1000`).
- * NOTE: the user object is nested under `user` with fields `id`/`name` —
- * not top-level `userId`/`fullName` as an earlier draft of the brief said.
- */
+/** Token payload returned after login or email verification. */
 export interface AuthResponse {
-  token: string
-  tokenType: string
+  /** Null while an account is pending or rejected; no session is persisted. */
+  token: string | null
+  tokenType: string | null
+  /** Seconds until expiry. */
   expiresIn: number
   user: UserResponse
+  requiresApproval?: boolean
 }
 
 export interface RegistrationResponse {
   message: string
   email: string
   requiresVerification: boolean
+  requiresApproval?: boolean
 }
 
 /** POST /auth/register request (backend `RegisterRequest`). */
@@ -57,7 +54,7 @@ export interface RegisterRequest {
   email: string
   /** 8–72 characters (backend `@Size(min = 8, max = 72)`). */
   password: string
-  role: Role
+  role: 'STUDENT' | 'TEACHER'
   /** Required by the backend when `role === 'TEACHER'`. */
   invitationCode?: string
 }
@@ -68,7 +65,7 @@ export interface LoginRequest {
   password: string
 }
 
-/** PUT /auth/profile request (backend `UpdateProfileRequest`) — name only. */
+/** PUT /auth/profile request (backend `UpdateProfileRequest`). */
 export interface UpdateProfileRequest {
   name?: string
   phoneNumber?: string | null

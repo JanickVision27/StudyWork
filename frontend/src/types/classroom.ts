@@ -13,7 +13,7 @@ export interface ClassroomResponse {
   subject?: string | null
   className: string
   description?: string | null
-  /** 7-character server-generated join code (teachers see it). */
+  /** Subject-prefixed server-generated code; legacy codes remain possible. */
   joinCode: string
   isActive: boolean
   memberCount: number
@@ -22,7 +22,7 @@ export interface ClassroomResponse {
 
 /** POST /classrooms (backend `CreateClassroomRequest`). */
 export interface CreateClassroomRequest {
-  subject?: string | null
+  subject: string
   className: string
   description?: string
 }
@@ -37,7 +37,7 @@ export interface UpdateClassroomRequest {
 
 /** POST /classrooms/join (backend `JoinClassroomRequest`). */
 export interface JoinClassroomRequest {
-  /** 6–8 characters; the backend upper-cases it before lookup. */
+  /** 6–40 characters; the backend upper-cases it before lookup. */
   joinCode: string
 }
 

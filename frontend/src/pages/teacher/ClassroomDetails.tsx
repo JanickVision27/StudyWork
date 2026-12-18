@@ -198,7 +198,7 @@ export default function ClassroomDetails() {
             <p className="text-xs font-semibold uppercase tracking-wide text-primary-700">
               Join code
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold tracking-[0.3em] text-primary-800">
+            <p className="mt-1 break-all font-mono text-2xl font-bold tracking-wide text-primary-800">
               {classroom.joinCode}
             </p>
           </div>

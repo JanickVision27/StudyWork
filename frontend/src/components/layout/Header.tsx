@@ -184,7 +184,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
                 </div>
 
                 <Link
-                  to={role === 'TEACHER' ? '/teacher/profile' : '/student/profile'}
+                  to={role === 'ADMIN' ? '/admin/profile' : role === 'TEACHER' ? '/teacher/profile' : '/student/profile'}
                   role="menuitem"
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"

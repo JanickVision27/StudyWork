@@ -1,5 +1,6 @@
 package com.studywork;
 
+import com.studywork.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,9 @@ class SubmissionIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private UserRepository users;
+
     private String teacherToken;
     private String studentAToken;
     private String studentBToken;
@@ -43,17 +47,7 @@ class SubmissionIntegrationTest {
     private String pastDueAssignmentId;
 
     private String register(String role, String name) throws Exception {
-        String email = "user-" + UUID.randomUUID() + "@studywork.test";
-        String body = """
-                {"name":"%s","email":"%s","password":"password123","role":"%s"%s}
-                """.formatted(name, email, role,
-                "TEACHER".equals(role)
-                        ? ",\"invitationCode\":\"" + TEACHER_CODE + "\"" : "");
-        String response = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.parse(response).read("$.data.token", String.class);
+        return TestAccountSupport.registerToken(mockMvc, users, role, name);
     }
 
     private String createPublishedAssignment(String title, String dueDate)
@@ -84,7 +78,7 @@ class SubmissionIntegrationTest {
         String room = mockMvc.perform(post("/api/v1/classrooms")
                         .header("Authorization", "Bearer " + teacherToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"Sub Room\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"Sub Room\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         classroomId = JsonPath.parse(room).read("$.data.id", String.class);

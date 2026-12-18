@@ -1,5 +1,6 @@
 package com.studywork;
 
+import com.studywork.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,9 @@ class ClassroomApiTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private UserRepository users;
+
     private record Auth(String token, String email) {
     }
 
@@ -47,24 +51,15 @@ class ClassroomApiTest {
     }
 
     private Auth register(String role, String name) throws Exception {
-        String email = uniqueEmail();
-        String body = """
-                {"name":"%s","email":"%s","password":"password123","role":"%s"%s}
-                """.formatted(name, email, role,
-                "TEACHER".equals(role)
-                        ? ",\"invitationCode\":\"" + TEACHER_CODE + "\"" : "");
-        String response = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return new Auth(JsonPath.parse(response).read("$.data.token"), email);
+        var account = TestAccountSupport.register(mockMvc, users, role, name);
+        return new Auth(account.token(), account.email());
     }
 
     private String createClassroom(Auth owner, String name) throws Exception {
         String response = mockMvc.perform(post("/api/v1/classrooms")
                         .header("Authorization", "Bearer " + owner.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"" + name + "\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"" + name + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.parse(response).read("$.data.joinCode");
@@ -91,7 +86,7 @@ class ClassroomApiTest {
         mockMvc.perform(post("/api/v1/classrooms")
                         .header("Authorization", "Bearer " + student.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"Hack\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"Hack\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
     }
@@ -101,18 +96,28 @@ class ClassroomApiTest {
         String response = mockMvc.perform(post("/api/v1/classrooms")
                         .header("Authorization", "Bearer " + teacher.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"Chemistry\",\"description\":\"Lab\"}"))
+                        .content("{\"subject\":\"Science\",\"className\":\"Chemistry\",\"description\":\"Lab\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.className").value("Chemistry"))
+                .andExpect(jsonPath("$.data.subject").value("Science"))
                 .andExpect(jsonPath("$.data.teacherName").value("T One"))
                 .andExpect(jsonPath("$.data.memberCount").value(0))
                 .andExpect(jsonPath("$.data.isActive").value(true))
                 .andReturn().getResponse().getContentAsString();
 
         String code = JsonPath.parse(response).read("$.data.joinCode");
-        // 6-8 chars, uppercase alphanumeric (server-side only, not in request)
-        org.assertj.core.api.Assertions.assertThat(code).matches("[A-Z0-9]{6,8}");
-        org.assertj.core.api.Assertions.assertThat(code).doesNotContain("0", "O", "1", "I");
+        org.assertj.core.api.Assertions.assertThat(code)
+                .matches("SCIENCE-[A-HJ-KM-NP-Z2-9]{6}");
+    }
+
+    @Test
+    void classroomCreationRequiresSubject() throws Exception {
+        mockMvc.perform(post("/api/v1/classrooms")
+                        .header("Authorization", "Bearer " + teacher.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"className\":\"Missing subject\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test
@@ -196,7 +201,7 @@ class ClassroomApiTest {
         mockMvc.perform(put("/api/v1/classrooms/" + classroomId)
                         .header("Authorization", "Bearer " + otherTeacher.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"Hijacked\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"Hijacked\"}"))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(delete("/api/v1/classrooms/" + classroomId)
@@ -209,7 +214,7 @@ class ClassroomApiTest {
         mockMvc.perform(put("/api/v1/classrooms/" + classroomId)
                         .header("Authorization", "Bearer " + student.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"Mine now\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"Mine now\"}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/classrooms/" + classroomId)
                         .header("Authorization", "Bearer " + student.token()))
@@ -221,7 +226,7 @@ class ClassroomApiTest {
         mockMvc.perform(put("/api/v1/classrooms/" + classroomId)
                         .header("Authorization", "Bearer " + teacher.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"Algebra 101 - A\",\"description\":\"section A\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"Algebra 101 - A\",\"description\":\"section A\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.className").value("Algebra 101 - A"))
                 .andExpect(jsonPath("$.data.description").value("section A"));

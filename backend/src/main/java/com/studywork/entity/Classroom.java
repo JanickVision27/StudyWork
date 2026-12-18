@@ -48,7 +48,7 @@ public class Classroom {
     @Column(name = "description", columnDefinition = "text")
     private String description;
 
-    @Column(name = "join_code", nullable = false, unique = true, length = 10)
+    @Column(name = "join_code", nullable = false, unique = true, length = 40)
     private String joinCode;
 
     @Column(name = "is_active")

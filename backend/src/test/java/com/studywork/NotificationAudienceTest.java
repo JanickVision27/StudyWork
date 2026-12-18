@@ -4,6 +4,7 @@ import com.studywork.entity.Assignment;
 import com.studywork.entity.Classroom;
 import com.studywork.entity.Notification;
 import com.studywork.entity.User;
+import com.studywork.enums.AccountStatus;
 import com.studywork.enums.Role;
 import com.studywork.exception.ResourceNotFoundException;
 import com.studywork.repository.NotificationRepository;
@@ -34,6 +35,8 @@ class NotificationAudienceTest {
         user.setEmail(UUID.randomUUID() + "@example.test");
         user.setFullName(role.name());
         user.setPassword(UUID.randomUUID().toString());
+        user.setAccountStatus(AccountStatus.APPROVED);
+        user.setEmailVerified(true);
         return users.save(user);
     }
 
@@ -55,6 +58,7 @@ class NotificationAudienceTest {
         Classroom room = new Classroom();
         room.setTeacher(teacher);
         room.setClassName("Math");
+        room.setSubject("Mathematics");
         Assignment work = new Assignment();
         work.setClassroom(room);
         work.setTitle("Practice");

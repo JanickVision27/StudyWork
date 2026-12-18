@@ -1,6 +1,6 @@
 package com.studywork;
 
-import com.jayway.jsonpath.JsonPath;
+import com.studywork.repository.UserRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
@@ -20,10 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * STEP 22 — authentication integration: register → login → JWT-protected
- * access, plus missing / invalid / expired token handling (401).
- */
+/** Authentication integration through the real security filter chain. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -32,51 +29,36 @@ class AuthIntegrationTest {
     private static final String JWT_SECRET =
             "test-secret-key-for-unit-tests-0123456789abcdef";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private UserRepository users;
 
-    private String uniqueEmail() {
+    private static String uniqueEmail() {
         return "user-" + UUID.randomUUID() + "@studywork.test";
     }
 
     @Test
-    void registerThenLoginThenAccessProtectedEndpointWithJwt() throws Exception {
-        String email = uniqueEmail();
+    void registerVerifyApproveThenLoginAndAccessProtectedEndpoints() throws Exception {
+        TestAccountSupport.Account account = TestAccountSupport.register(
+                mockMvc, users, "STUDENT", "Auth User");
 
-        // 1. register → 201 with token
-        String reg = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Auth User\",\"email\":\"" + email
-                                + "\",\"password\":\"password123\",\"role\":\"STUDENT\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.token").isNotEmpty())
-                .andReturn().getResponse().getContentAsString();
-        String registerToken = JsonPath.parse(reg).read("$.data.token", String.class);
+        // The fixture logged in only after email verification and approval.
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header("Authorization", "Bearer " + account.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value(account.email()))
+                .andExpect(jsonPath("$.data.accountStatus").value("APPROVED"));
+        mockMvc.perform(get("/api/v1/study-tasks")
+                        .header("Authorization", "Bearer " + account.token()))
+                .andExpect(status().isOk());
 
-        // 2. login → 201/200 with a fresh token
-        String login = mockMvc.perform(post("/api/v1/auth/login")
+        // A subsequent login also returns a fresh token for the approved user.
+        mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email
+                        .content("{\"email\":\"" + account.email()
                                 + "\",\"password\":\"password123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.token").isNotEmpty())
-                .andExpect(jsonPath("$.data.user.email").value(email))
-                .andReturn().getResponse().getContentAsString();
-        String loginToken = JsonPath.parse(login).read("$.data.token", String.class);
-
-        // 3. both tokens open protected endpoints
-        mockMvc.perform(get("/api/v1/auth/me")
-                        .header("Authorization", "Bearer " + loginToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.email").value(email));
-        mockMvc.perform(get("/api/v1/auth/me")
-                        .header("Authorization", "Bearer " + registerToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.email").value(email));
-        // /me returns the caller's own profile only
-        mockMvc.perform(get("/api/v1/study-tasks")
-                        .header("Authorization", "Bearer " + loginToken))
-                .andExpect(status().isOk());
+                .andExpect(jsonPath("$.data.user.email").value(account.email()));
     }
 
     @Test
@@ -91,25 +73,23 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/ai/study-plans"))
                 .andExpect(status().isUnauthorized());
-        // public endpoints remain public
+        // Public endpoints remain public; bad credentials follow the login path.
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"x@y.test\",\"password\":\"password123\"}"))
-                .andExpect(status().isUnauthorized()); // bad-credentials path, not filter
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     void invalidAndExpiredJwtReturn401() throws Exception {
-        // garbage token
         mockMvc.perform(get("/api/v1/auth/me")
                         .header("Authorization", "Bearer total-garbage"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false));
-        // structurally JWT-like but unsigned/tampered
         mockMvc.perform(get("/api/v1/auth/me")
                         .header("Authorization", "Bearer aaaa.bbbb.cccc"))
                 .andExpect(status().isUnauthorized());
-        // well-formed, correctly signed, but expired an hour ago
+
         String expired = Jwts.builder()
                 .subject(uniqueEmail())
                 .claim("userId", UUID.randomUUID().toString())

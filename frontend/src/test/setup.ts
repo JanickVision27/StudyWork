@@ -24,6 +24,7 @@ beforeEach(() => {
   server.resetHandlers()
   // Every test starts logged out unless it seeds a session explicitly.
   window.localStorage.clear()
+  window.sessionStorage.clear()
   window.localStorage.removeItem('studywork:unauthorized')
 
   window.matchMedia ??= vi.fn().mockImplementation((query: string) => ({
