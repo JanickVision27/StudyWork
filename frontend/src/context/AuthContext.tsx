@@ -17,6 +17,7 @@ import type {
   UserResponse,
 } from '@/types/auth'
 import type { Role } from '@/types/common'
+import { approvalNavigationState } from '@/utils/approval'
 
 /**
  * Authentication state for the whole app.
@@ -102,12 +103,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Re-validate the persisted token against the backend. */
   const refreshUser = useCallback(async (): Promise<UserResponse | null> => {
-    if (!readSession()) {
+    const cached = readSession()
+    if (!cached) {
       clearAuthState(false)
       return null
     }
+
+    // Never restore a session whose own cached DTO says it is unapproved.
+    // This also covers stale/offline snapshots before any protected screen or
+    // role route can render; the backend remains the authority for live JWTs.
+    const cachedApproval = approvalNavigationState(cached.user)
+    if (cachedApproval) {
+      clearAuthState(false)
+      navigate('/approval-pending', { replace: true, state: cachedApproval })
+      return null
+    }
+
     try {
       const me = await authService.getCurrentUser()
+      const freshApproval = approvalNavigationState(me)
+      if (freshApproval) {
+        clearAuthState(false)
+        navigate('/approval-pending', { replace: true, state: freshApproval })
+        return null
+      }
       setUser(me)
       setStatus('authenticated')
       return me
@@ -124,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return null
     }
-  }, [clearAuthState])
+  }, [clearAuthState, navigate])
 
   // --- Bootstrap: restore the session on first mount ---------------------
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -12,13 +12,13 @@ import {
 } from 'lucide-react'
 import Badge from '@/components/common/Badge'
 import Button from '@/components/common/Button'
-import ConfirmDialog from '@/components/common/ConfirmDialog'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorMessage from '@/components/common/ErrorMessage'
+import Modal from '@/components/common/Modal'
 import Skeleton from '@/components/common/Skeleton'
 import { useToast } from '@/components/common/Toast'
 import useDocumentTitle from '@/hooks/useDocumentTitle'
-import { getErrorMessage } from '@/services/api'
+import { getErrorMessage, getStatus } from '@/services/api'
 import { adminService } from '@/services/adminService'
 import type { AdminDecision, AdminUser } from '@/types/admin'
 import type { AccountStatus } from '@/types/common'
@@ -27,6 +27,15 @@ import { cn } from '@/utils/cn'
 
 type Filter = AccountStatus | 'ALL'
 
+interface ReviewTarget {
+  user: AdminUser
+  decision: AdminDecision
+}
+
+interface ReviewVariables extends ReviewTarget {
+  reason?: string
+}
+
 const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'APPROVED', label: 'Approved' },
@@ -34,13 +43,21 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: 'ALL', label: 'All accounts' },
 ]
 
+const REASON_MAX_LENGTH = 1000
+
 export default function AdminDashboard() {
   useDocumentTitle('Administration')
   const toast = useToast()
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<Filter>('PENDING')
   const [search, setSearch] = useState('')
-  const [rejectTarget, setRejectTarget] = useState<AdminUser | null>(null)
+  const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null)
+  const [reason, setReason] = useState('')
+  const [reasonError, setReasonError] = useState<string | null>(null)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  // React state disables the button after render; this ref also closes the
+  // same-event-loop double-click window before that render occurs.
+  const submissionLock = useRef(false)
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users'],
@@ -48,18 +65,33 @@ export default function AdminDashboard() {
   })
 
   const reviewMutation = useMutation({
-    mutationFn: ({ user, decision }: { user: AdminUser; decision: AdminDecision }) =>
-      adminService.reviewUser(user.id, decision),
+    mutationFn: ({ user, decision, reason: reviewReason }: ReviewVariables) =>
+      adminService.reviewUser(user.id, decision, reviewReason),
     onSuccess: async (updated) => {
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+      setReviewTarget(null)
+      setReason('')
+      setReviewError(null)
       toast.success(
         updated.accountStatus === 'APPROVED'
           ? `${updated.name} can now log in`
           : `${updated.name}'s portal access was rejected`,
       )
-      setRejectTarget(null)
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
     },
-    onError: (error) => toast.error(getErrorMessage(error)),
+    onError: async (error) => {
+      if (getStatus(error) === 409) {
+        setReviewTarget(null)
+        setReason('')
+        setReviewError(null)
+        toast.error('This registration was already reviewed. Refreshing the account list.')
+        await queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+        return
+      }
+      setReviewError(getErrorMessage(error))
+    },
+    onSettled: () => {
+      submissionLock.current = false
+    },
   })
 
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data])
@@ -69,6 +101,12 @@ export default function AdminDashboard() {
     REJECTED: users.filter((user) => user.accountStatus === 'REJECTED').length,
     ALL: users.length,
   }), [users])
+  const readyForReview = users.filter(
+    (user) => user.accountStatus === 'PENDING' && user.emailVerified,
+  ).length
+  const awaitingVerification = users.filter(
+    (user) => user.accountStatus === 'PENDING' && !user.emailVerified,
+  ).length
 
   const visibleUsers = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -81,9 +119,46 @@ export default function AdminDashboard() {
     })
   }, [users, filter, search])
 
-  const review = (user: AdminUser, decision: AdminDecision) => {
-    reviewMutation.mutate({ user, decision })
+  const openReview = (user: AdminUser, decision: AdminDecision) => {
+    if (submissionLock.current || (decision === 'APPROVED' && !user.emailVerified)) return
+    setReviewTarget({ user, decision })
+    setReason('')
+    setReasonError(null)
+    setReviewError(null)
   }
+
+  const closeReview = () => {
+    if (submissionLock.current) return
+    setReviewTarget(null)
+    setReason('')
+    setReasonError(null)
+    setReviewError(null)
+  }
+
+  const confirmReview = () => {
+    const target = reviewTarget
+    if (!target || submissionLock.current) return
+
+    const normalizedReason = reason.trim()
+    if (target.decision === 'REJECTED' && !normalizedReason) {
+      setReasonError('Rejection reason is required')
+      return
+    }
+    if (target.decision === 'REJECTED' && reason.length > REASON_MAX_LENGTH) {
+      setReasonError('Rejection reason must be at most 1000 characters')
+      return
+    }
+
+    submissionLock.current = true
+    setReasonError(null)
+    setReviewError(null)
+    reviewMutation.mutate({
+      ...target,
+      ...(target.decision === 'REJECTED' ? { reason: normalizedReason } : {}),
+    })
+  }
+
+  const isRejecting = reviewTarget?.decision === 'REJECTED'
 
   return (
     <div className="space-y-6">
@@ -102,10 +177,10 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Pending review" value={counts.PENDING} icon={<Clock3 className="h-5 w-5" />} tone="warning" />
+        <SummaryCard label="Ready for review" value={readyForReview} icon={<Clock3 className="h-5 w-5" />} tone="warning" />
+        <SummaryCard label="Awaiting verification" value={awaitingVerification} icon={<Users className="h-5 w-5" />} tone="indigo" />
         <SummaryCard label="Approved accounts" value={counts.APPROVED} icon={<UserCheck className="h-5 w-5" />} tone="success" />
-        <SummaryCard label="Students" value={users.filter((user) => user.role === 'STUDENT').length} icon={<Users className="h-5 w-5" />} tone="indigo" />
-        <SummaryCard label="Teachers" value={users.filter((user) => user.role === 'TEACHER').length} icon={<Users className="h-5 w-5" />} tone="purple" />
+        <SummaryCard label="Rejected accounts" value={counts.REJECTED} icon={<X className="h-5 w-5" />} tone="danger" />
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-card sm:p-5">
@@ -178,52 +253,118 @@ export default function AdminDashboard() {
                     <span>Joined {user.createdAt ? formatDate(user.createdAt) : '—'}</span>
                   </div>
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {user.accountStatus !== 'APPROVED' ? (
+                {user.accountStatus === 'PENDING' ? (
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     <Button
                       size="sm"
                       leftIcon={<Check className="h-4 w-4" />}
                       disabled={!user.emailVerified || reviewMutation.isPending}
                       title={!user.emailVerified ? 'The user must verify their email first' : undefined}
-                      onClick={() => review(user, 'APPROVED')}
+                      onClick={() => openReview(user, 'APPROVED')}
                     >
                       Approve
                     </Button>
-                  ) : null}
-                  {user.accountStatus !== 'REJECTED' ? (
                     <Button
                       size="sm"
                       variant="ghost"
                       className="text-danger-600 hover:bg-danger-50"
                       leftIcon={<X className="h-4 w-4" />}
                       disabled={reviewMutation.isPending}
-                      onClick={() => setRejectTarget(user)}
+                      onClick={() => openReview(user, 'REJECTED')}
                     >
                       Reject
                     </Button>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
               </div>
               {!user.emailVerified && user.accountStatus === 'PENDING' ? (
                 <p className="mt-3 rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-800">
-                  Waiting for this user to verify their email. You can approve the account after verification.
+                  Awaiting email verification; this account is not ready for approval. You can approve it after verification or reject it with a reason.
                 </p>
+              ) : null}
+              {user.accountStatus === 'REJECTED' && user.rejectionReason ? (
+                <div className="mt-3 rounded-lg border border-danger-100 bg-danger-50 px-3 py-2 text-sm">
+                  <p className="font-medium text-danger-900">Rejection reason</p>
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-danger-800">{user.rejectionReason}</p>
+                </div>
               ) : null}
             </li>
           ))}
         </ul>
       )}
 
-      <ConfirmDialog
-        open={rejectTarget !== null}
-        onClose={() => setRejectTarget(null)}
-        onConfirm={() => rejectTarget && review(rejectTarget, 'REJECTED')}
-        title="Reject portal access?"
-        message={`${rejectTarget?.name ?? 'This user'} will not be able to log in. Any existing session token will also stop working. You can approve the account again later.`}
-        confirmLabel="Reject account"
-        destructive
-        loading={reviewMutation.isPending}
-      />
+      <Modal
+        open={reviewTarget !== null}
+        onClose={closeReview}
+        title={isRejecting ? 'Reject portal access?' : 'Approve portal access?'}
+        description={reviewTarget?.user.email}
+        closeOnEsc={!reviewMutation.isPending}
+        closeOnBackdrop={!reviewMutation.isPending}
+        hideCloseButton={reviewMutation.isPending}
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeReview} disabled={reviewMutation.isPending}>
+              Cancel
+            </Button>
+            <Button
+              variant={isRejecting ? 'danger' : 'primary'}
+              onClick={confirmReview}
+              loading={reviewMutation.isPending}
+            >
+              {isRejecting ? 'Reject account' : 'Approve account'}
+            </Button>
+          </>
+        }
+      >
+        {reviewTarget ? (
+          <div className="space-y-4 text-sm leading-6 text-slate-600">
+            <p>
+              {isRejecting ? (
+                <><strong className="text-slate-900">{reviewTarget.user.name}</strong> will not be able to log in. Any existing session token will also stop working.</>
+              ) : (
+                <><strong className="text-slate-900">{reviewTarget.user.name}</strong> will be able to log in and access their {reviewTarget.user.role.toLowerCase()} portal.</>
+              )}
+            </p>
+
+            {isRejecting ? (
+              <div>
+                <label htmlFor="rejection-reason" className="block font-medium text-slate-700">
+                  Rejection reason <span className="text-danger-500" aria-hidden="true">*</span>
+                </label>
+                <textarea
+                  id="rejection-reason"
+                  value={reason}
+                  rows={4}
+                  maxLength={REASON_MAX_LENGTH}
+                  required
+                  aria-invalid={reasonError ? true : undefined}
+                  aria-describedby="rejection-reason-help"
+                  disabled={reviewMutation.isPending}
+                  onChange={(event) => {
+                    setReason(event.target.value)
+                    setReasonError(null)
+                    setReviewError(null)
+                  }}
+                  placeholder="Explain what the applicant must correct or why access is denied"
+                  className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100 disabled:bg-slate-50"
+                />
+                <div id="rejection-reason-help" className="mt-1 flex items-start justify-between gap-3 text-xs">
+                  <span className={reasonError ? 'text-danger-600' : 'text-slate-500'} role={reasonError ? 'alert' : undefined}>
+                    {reasonError ?? 'Required. The applicant sees this reason after entering valid credentials.'}
+                  </span>
+                  <span className="shrink-0 text-slate-400">{reason.length}/{REASON_MAX_LENGTH}</span>
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-lg bg-success-50 px-3 py-2 text-success-800">
+                The email address is verified. This records the approval and sends a decision notification.
+              </p>
+            )}
+
+            {reviewError ? <ErrorMessage message={reviewError} /> : null}
+          </div>
+        ) : null}
+      </Modal>
     </div>
   )
 }
@@ -237,13 +378,13 @@ function SummaryCard({
   label: string
   value: number
   icon: ReactNode
-  tone: 'warning' | 'success' | 'indigo' | 'purple'
+  tone: 'warning' | 'success' | 'indigo' | 'danger'
 }) {
   const tones = {
     warning: 'bg-warning-50 text-warning-700',
     success: 'bg-success-50 text-success-700',
     indigo: 'bg-primary-50 text-primary-700',
-    purple: 'bg-violet-50 text-violet-700',
+    danger: 'bg-danger-50 text-danger-700',
   }
   return (
     <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

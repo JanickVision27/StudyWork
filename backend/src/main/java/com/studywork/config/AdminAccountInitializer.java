@@ -63,6 +63,7 @@ public class AdminAccountInitializer implements ApplicationRunner {
         admin.setEmail(email);
         admin.setRole(Role.ADMIN);
         admin.setAccountStatus(AccountStatus.APPROVED);
+        admin.setRejectionReason(null);
         admin.setEmailVerified(true);
         admin.setVerificationOtp(null);
         admin.setOtpExpiryTime(null);

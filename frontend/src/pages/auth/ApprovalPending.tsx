@@ -2,16 +2,12 @@ import { ArrowLeft, Clock3, Mail, ShieldCheck, XCircle } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import Button from '@/components/common/Button'
 import useDocumentTitle from '@/hooks/useDocumentTitle'
-
-interface ApprovalLocationState {
-  email?: string
-  status?: 'PENDING' | 'REJECTED'
-}
+import type { ApprovalNavigationState } from '@/utils/approval'
 
 /** Public explanation shown instead of creating a session for an unapproved account. */
 export default function ApprovalPending() {
   const location = useLocation()
-  const state = (location.state ?? {}) as ApprovalLocationState
+  const state = (location.state ?? {}) as Partial<ApprovalNavigationState>
   const queryStatus = new URLSearchParams(location.search).get('status')
   const status = state.status ?? (queryStatus === 'REJECTED' ? 'REJECTED' : 'PENDING')
   const isRejected = status === 'REJECTED'
@@ -39,6 +35,16 @@ export default function ApprovalPending() {
             <span className="truncate">{state.email}</span>
           </p>
         ) : null}
+
+        {isRejected && state.rejectionReason ? (
+          <div className="mt-5 rounded-xl border border-danger-200 bg-danger-50 p-4 text-left">
+            <h2 className="text-sm font-semibold text-danger-900">Administrator’s reason</h2>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-danger-800">
+              {state.rejectionReason}
+            </p>
+          </div>
+        ) : null}
+
         <div className="mt-6 flex items-start gap-3 rounded-xl bg-primary-50 p-4 text-left text-sm leading-6 text-primary-900">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
           <p>

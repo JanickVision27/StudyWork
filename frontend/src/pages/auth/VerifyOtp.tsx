@@ -6,6 +6,7 @@ import ErrorMessage from '@/components/common/ErrorMessage'
 import { useToast } from '@/components/common/Toast'
 import { useAuth } from '@/context/AuthContext'
 import { roleHomePath } from '@/routes/RoleBasedRoute'
+import { approvalNavigationState } from '@/utils/approval'
 import useDocumentTitle from '@/hooks/useDocumentTitle'
 
 export default function VerifyOtp() {
@@ -34,12 +35,14 @@ export default function VerifyOtp() {
     setBusy(true)
     try {
       const user = await verifyOtp(email.trim(), otp)
-      if (user.accountStatus === 'PENDING' || user.accountStatus === 'REJECTED') {
-        toast.success('Email verified. Your account now needs an administrator decision.')
-        navigate('/approval-pending', {
-          replace: true,
-          state: { email: email.trim(), status: user.accountStatus },
-        })
+      const approval = approvalNavigationState(user)
+      if (approval) {
+        if (approval.status === 'REJECTED') {
+          toast.error('Email verified, but this registration was not approved.')
+        } else {
+          toast.success('Email verified. Your account now needs an administrator decision.')
+        }
+        navigate('/approval-pending', { replace: true, state: approval })
         return
       }
       toast.success('Email verified. Welcome to StudyWork!')

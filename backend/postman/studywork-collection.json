@@ -2,7 +2,7 @@
   "info": {
     "name": "StudyWork API",
     "_postman_id": "studywork-backend-1.0.0",
-    "description": "Complete StudyWork backend collection (Steps 1–23).\n\nSetup: set baseUrl (default http://localhost:8080), the teacherInvitationCode collection variable to match TEACHER_INVITATION_CODE, studentOtp/teacherOtp from the verification emails, and adminEmail/adminPassword for the environment-bootstrapped administrator. Run the Authentication folder FIRST in order: register → verify OTP → admin login/list/approve → user login. The final login requests store studentToken and teacherToken; create requests store resource id variables. Protected requests attach the Bearer token per request.",
+    "description": "Complete StudyWork backend collection (Steps 1–24).\n\nSetup: set baseUrl (default http://localhost:8080), the teacherInvitationCode collection variable to match TEACHER_INVITATION_CODE, studentOtp/teacherOtp from the verification emails, and adminEmail/adminPassword for the environment-bootstrapped administrator. Run the Authentication folder FIRST in order: register → verify OTP → admin login/list/approve → user login. Admin list responses use the minimal registration DTO. Approval body: {\"status\":\"APPROVED\"}; rejection body: {\"status\":\"REJECTED\",\"reason\":\"Required explanation (max 1000)\"}. Exact retries are idempotent and conflicting decisions return 409. The final login requests store studentToken and teacherToken; create requests store resource id variables. Protected requests attach the Bearer token per request.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -303,7 +303,7 @@
                 "users"
               ]
             },
-            "description": "ADMIN only. Finds the two new accounts and stores their ids for the approval requests.",
+            "description": "ADMIN only. Returns minimal registration DTOs; optional ?status=PENDING|APPROVED|REJECTED filter. Finds the two new accounts and stores their ids for the approval requests.",
             "auth": {
               "type": "bearer",
               "bearer": [

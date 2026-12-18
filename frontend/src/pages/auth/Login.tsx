@@ -10,6 +10,7 @@ import Input from '@/components/common/Input'
 import { useAuth } from '@/context/AuthContext'
 import { roleHomePath } from '@/routes/RoleBasedRoute'
 import { loginErrorMessage } from '@/utils/errors'
+import { approvalNavigationState } from '@/utils/approval'
 import useDocumentTitle from '@/hooks/useDocumentTitle'
 
 /**
@@ -75,11 +76,9 @@ export default function Login() {
         password: values.password,
       }, { remember: values.remember })
       dismissSessionExpired()
-      if (user.accountStatus === 'PENDING' || user.accountStatus === 'REJECTED') {
-        navigate('/approval-pending', {
-          replace: true,
-          state: { email: user.email, status: user.accountStatus },
-        })
+      const approval = approvalNavigationState(user)
+      if (approval) {
+        navigate('/approval-pending', { replace: true, state: approval })
         return
       }
 
@@ -94,12 +93,14 @@ export default function Login() {
         requiresApproval?: boolean
         accountStatus?: 'PENDING' | 'REJECTED'
         email?: string
+        rejectionReason?: string
       }
       if (failure?.requiresApproval) {
         navigate('/approval-pending', {
           state: {
             email: failure.email ?? values.email.trim(),
             status: failure.accountStatus ?? 'PENDING',
+            rejectionReason: failure.rejectionReason,
           },
         })
         return

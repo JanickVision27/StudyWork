@@ -29,6 +29,8 @@ export function seedSession(user: UserResponse): StoredSession {
 export interface ProviderOptions extends Omit<RenderOptions, 'wrapper'> {
   /** Initial history entry for `MemoryRouter`. */
   route?: string
+  /** Optional location state for the initial history entry. */
+  routeState?: unknown
   /** When set, a valid session for this user is persisted first. */
   user?: UserResponse | null
 }
@@ -40,7 +42,7 @@ export interface ProviderOptions extends Omit<RenderOptions, 'wrapper'> {
  */
 export function renderWithProviders(
   ui: ReactElement,
-  { route = '/', user = null, ...options }: ProviderOptions = {},
+  { route = '/', routeState, user = null, ...options }: ProviderOptions = {},
 ): RenderResult {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -54,7 +56,9 @@ export function renderWithProviders(
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[route]}>
+        <MemoryRouter initialEntries={[
+          routeState === undefined ? route : { pathname: route, state: routeState },
+        ]}>
           <ToastProvider>
             <AuthProvider>{children}</AuthProvider>
           </ToastProvider>

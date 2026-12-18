@@ -59,6 +59,10 @@ public class User {
     @Column(name = "account_status", nullable = false, length = 20)
     private AccountStatus accountStatus = AccountStatus.PENDING;
 
+    /** Administrator-supplied explanation retained only for a rejected registration. */
+    @Column(name = "rejection_reason", length = 1000)
+    private String rejectionReason;
+
     @Column(name = "is_email_verified", nullable = false)
     private boolean emailVerified;
 
@@ -215,6 +219,8 @@ public class User {
         this.accountStatus = accountStatus == null ? AccountStatus.PENDING : accountStatus;
     }
     public boolean isApproved() { return accountStatus == AccountStatus.APPROVED; }
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
 
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }

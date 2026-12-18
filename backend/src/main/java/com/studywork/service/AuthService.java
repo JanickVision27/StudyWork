@@ -165,7 +165,10 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
         if (!user.isEmailVerified()) throw new EmailNotVerifiedException(user.getEmail());
-        if (!user.isApproved()) throw new AccountNotApprovedException(user.getEmail(), user.getAccountStatus());
+        if (!user.isApproved()) {
+            throw new AccountNotApprovedException(
+                    user.getEmail(), user.getAccountStatus(), user.getRejectionReason());
+        }
         return buildAuthResponse(user);
     }
 

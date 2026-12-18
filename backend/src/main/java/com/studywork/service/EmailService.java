@@ -1,5 +1,6 @@
 package com.studywork.service;
 
+import com.studywork.enums.AccountStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -212,6 +213,30 @@ public class EmailService {
                 .replace("{{feedback}}", escape(feedback == null || feedback.isBlank() ? "No remarks were added." : feedback))
                 .replace("{{appUrl}}", escape(frontendUrl.replaceFirst("/+$", "") + "/student/submissions"));
         send(toEmailSafe(studentEmail), (updated ? "Marks updated: " : "Grade published: ") + assignmentTitle, html);
+    }
+
+    /** Sends a registration decision after the surrounding transaction commits. */
+    @Async
+    public void sendRegistrationDecisionEmail(
+            String toEmail, String name, AccountStatus decision, String rejectionReason) {
+        if (decision != AccountStatus.APPROVED && decision != AccountStatus.REJECTED) {
+            throw new IllegalArgumentException("A registration decision must be APPROVED or REJECTED");
+        }
+        boolean approved = decision == AccountStatus.APPROVED;
+        String explanation = approved
+                ? "You can now sign in and use your StudyWork student or teacher account."
+                : "An administrator rejected your registration. Reason: " + escape(rejectionReason);
+        String html = shell(
+                approved ? "Registration approved" : "Registration decision",
+                "<p style=\"margin:0 0 12px;font-size:16px\">Hello, " + escape(name) + ",</p>"
+                        + "<p style=\"margin:0 0 20px;color:#334155;font-size:15px;line-height:1.7\">"
+                        + "Your StudyWork registration was <strong>"
+                        + (approved ? "approved" : "not approved") + "</strong>.</p>"
+                        + "<p style=\"margin:0;color:#475569;font-size:15px;line-height:1.7\">"
+                        + explanation + "</p>");
+        send(toEmailSafe(toEmail),
+                approved ? "StudyWork registration approved" : "StudyWork registration decision",
+                html);
     }
 
     /** Branded StudyWork shell (header + footer) around a body fragment. */
