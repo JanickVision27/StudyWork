@@ -97,6 +97,7 @@ users receive a token; a verified user awaiting an administrator decision gets
       "email": "ada@example.com",
       "role": "STUDENT",            // "STUDENT" | "TEACHER" | "ADMIN"
       "accountStatus": "APPROVED", // "PENDING" | "APPROVED" | "REJECTED"
+      "rejectionReason": null,       // populated on a rejected user's own safe DTO
       "emailVerified": true,
       "createdAt": "2026-12-11T04:00:00",   // UTC, ISO-8601, no offset
       "updatedAt": "2026-12-11T04:00:00"
@@ -125,7 +126,9 @@ is off). `expiresAt = Date.now() + expiresIn*1000`. On app boot, if
 `expiresAt <= now`, treat as expired and clear. On a protected endpoint's
 **401**, clear storage and redirect to `/login` with a “Session expired, please
 log in again” notice. Public credential-form failures leave any cached session
-untouched and do not attach its bearer token to the public request.
+untouched and do not attach its bearer token to the public request. During
+startup, an explicitly PENDING/REJECTED cached user DTO is also cleared and
+redirected to `/approval-pending`; it is never trusted to render a role dashboard.
 
 ---
 
@@ -164,11 +167,11 @@ Validation errors are formatted **`"field: message"`** and sorted
 
 | HTTP | Meaning | Typical `message` |
 |---|---|---|
-| **400** | Bad request / bean-validation failure / malformed JSON | `Validation failed`, `Malformed request body`, `Email must be valid` |
+| **400** | Bad request / bean-validation failure / malformed JSON / invalid query enum | `Validation failed`, `Malformed request body`, `Invalid value for status` |
 | **401** | Missing/invalid/expired/unapproved JWT **or** bad login credentials | `Invalid email or password`, `Invalid or expired token`, `Authentication failed` |
 | **403** | Wrong role / not owner / not enrolled, or an unverified/pending/rejected **login** | `Only students can submit assignments`, `Email not verified`, `Account approval required` |
 | **404** | Not found **or deliberately hidden** (existence must not leak) | `Assignment not found: <uuid>`, `Invalid join code: no classroom matches 'X'` |
-| **409** | Duplicate resource / unique-constraint violation | `A user with this email already exists` |
+| **409** | Duplicate resource / unique constraint / conflicting registration decision | `A user with this email already exists`, `Registration has already been reviewed` |
 | **422** | Business-rule violation | `Only draft assignments can be published (current status: PUBLISHED)` |
 | **429** | Gemini rate-limited upstream | (AI) |
 | **502 / 504** | Gemini upstream failure / timeout | (AI) |
@@ -177,7 +180,8 @@ Validation errors are formatted **`"field: message"`** and sorted
 
 Unverified login returns **403** with `requiresVerification: true` and `email`.
 Pending/rejected login returns **403** with `requiresApproval: true`,
-`accountStatus`, and `email`; bad credentials remain **401**. These flags are
+`accountStatus`, and `email`; a rejected response also has `rejectionReason`.
+Bad credentials remain **401** and never disclose that reason. These flags are
 at the top level of the error body so the frontend can route to the appropriate
 verification or approval page. By contrast, an existing JWT whose account later
 becomes unverified, pending, or rejected is not authenticated; its next protected
@@ -253,20 +257,36 @@ Register errors: `409 A user with this email already exists` ·
 `400 Role is required (STUDENT or TEACHER)` · `400 Invalid role: must be STUDENT or TEACHER`.
 Login errors: `401 Invalid email or password`; unverified email → `403` with
 `requiresVerification: true`; pending/rejected approval → `403` with
-`requiresApproval: true` and `accountStatus`.
+`requiresApproval: true` and `accountStatus`. Rejected OTP responses include
+`user.rejectionReason`; rejected login errors include top-level
+`rejectionReason`. Neither flow issues a token.
 Email is lower-cased/trimmed server-side.
 
 ### 7.1a Administration — `AdminController`
 
 | Method | Path | Role | Request | `data` |
 |---|---|---|---|---|
-| GET | `/admin/users` | **ADMIN** | — | `UserResponse[]` for STUDENT/TEACHER accounts |
-| PATCH | `/admin/users/{userId}/approval` | **ADMIN** | `ReviewAccountRequest` → `status`: `APPROVED` or `REJECTED` | updated `UserResponse` |
+| GET | `/admin/users` | **ADMIN** | Optional query `status`: `PENDING`, `APPROVED`, or `REJECTED` | `AdminRegistrationResponse[]` for STUDENT/TEACHER accounts |
+| PATCH | `/admin/users/{userId}/approval` | **ADMIN** | `ReviewAccountRequest` → `status`: `APPROVED` or `REJECTED`; `reason`: required nonblank ≤1000 for rejection | updated `AdminRegistrationResponse` |
 
-Approval requires a verified email. Rejection blocks subsequent JWT
-authentication. The initial ADMIN is created/promoted only from `ADMIN_EMAIL`
-and `ADMIN_PASSWORD` (with optional `ADMIN_NAME`); there is no default admin
-password or public admin-registration endpoint.
+`AdminRegistrationResponse` is deliberately minimal: `id`, `name`, `email`,
+`role`, `emailVerified`, `accountStatus`, `createdAt`, and `rejectionReason`.
+It does not expose profile fields, a password hash, or OTP values. An invalid
+status filter returns **400**.
+
+Approval requires a verified email (**422** otherwise). Rejection trims and
+persists its required reason and blocks subsequent JWT authentication. A
+pessimistic row lock serializes concurrent decisions. Repeating the exact same
+decision returns the current DTO without sending another email; changing an
+already-reviewed decision or its rejection reason returns **409**. Thus the
+review endpoint does not change APPROVED → REJECTED or REJECTED → APPROVED.
+The decision email is sent after commit; a notification-provider failure does
+not roll back the database decision.
+
+The initial ADMIN is created/promoted only from `ADMIN_EMAIL` and
+`ADMIN_PASSWORD` (with optional `ADMIN_NAME`); promotion clears any old
+rejection reason. There is no default admin password or public
+admin-registration endpoint.
 
 ### 7.2 Classrooms — `ClassroomController`
 

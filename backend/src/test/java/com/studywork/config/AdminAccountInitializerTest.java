@@ -106,7 +106,8 @@ class AdminAccountInitializerTest {
         existing.setEmail("owner@example.com");
         existing.setPassword(passwords.encode("old-password"));
         existing.setRole(Role.TEACHER);
-        existing.setAccountStatus(AccountStatus.PENDING);
+        existing.setAccountStatus(AccountStatus.REJECTED);
+        existing.setRejectionReason("Previous registration decision");
         existing.setEmailVerified(false);
         existing.setVerificationOtp("123456");
         existing.setPasswordResetOtp("654321");
@@ -119,6 +120,7 @@ class AdminAccountInitializerTest {
 
         assertThat(existing.getRole()).isEqualTo(Role.ADMIN);
         assertThat(existing.getAccountStatus()).isEqualTo(AccountStatus.APPROVED);
+        assertThat(existing.getRejectionReason()).isNull();
         assertThat(existing.isEmailVerified()).isTrue();
         assertThat(existing.getVerificationOtp()).isNull();
         assertThat(existing.getPasswordResetOtp()).isNull();

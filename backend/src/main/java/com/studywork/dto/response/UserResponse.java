@@ -17,6 +17,7 @@ public class UserResponse {
     private String email;
     private String role;
     private String accountStatus;
+    private String rejectionReason;
     private boolean emailVerified;
     private String profileImageUrl;
     private LocalDateTime createdAt;
@@ -37,6 +38,7 @@ public class UserResponse {
         dto.email = user.getEmail();
         dto.role = user.getRole() != null ? user.getRole().name() : null;
         dto.accountStatus = user.getAccountStatus() != null ? user.getAccountStatus().name() : null;
+        dto.rejectionReason = user.getRejectionReason();
         dto.emailVerified = user.isEmailVerified();
         dto.profileImageUrl = user.getProfileImageUrl();
         dto.createdAt = user.getCreatedAt();
@@ -83,6 +85,8 @@ public class UserResponse {
 
     public String getAccountStatus() { return accountStatus; }
     public void setAccountStatus(String accountStatus) { this.accountStatus = accountStatus; }
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
 

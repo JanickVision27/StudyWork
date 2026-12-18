@@ -1,6 +1,7 @@
 package com.studywork.exception;
 
 import com.studywork.dto.response.ApiResponse;
+import com.studywork.enums.AccountStatus;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
@@ -12,9 +13,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -69,14 +72,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccountNotApprovedException.class)
     public ResponseEntity<Map<String, Object>> handleAccountNotApproved(AccountNotApprovedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                "success", false,
-                "error", ex.getMessage(),
-                "message", ex.getMessage(),
-                "errors", List.of(ex.getMessage()),
-                "requiresApproval", true,
-                "accountStatus", ex.getAccountStatus().name(),
-                "email", ex.getEmail()));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("success", false);
+        body.put("error", ex.getMessage());
+        body.put("message", ex.getMessage());
+        body.put("errors", List.of(ex.getMessage()));
+        body.put("requiresApproval", true);
+        body.put("accountStatus", ex.getAccountStatus().name());
+        body.put("email", ex.getEmail());
+        if (ex.getAccountStatus() == AccountStatus.REJECTED
+                && ex.getRejectionReason() != null && !ex.getRejectionReason().isBlank()) {
+            body.put("rejectionReason", ex.getRejectionReason());
+        }
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 
     @ExceptionHandler(EmailNotVerifiedException.class)
@@ -116,6 +124,15 @@ public class GlobalExceptionHandler {
         log.warn("Malformed request body: {}", ex.getMessage());
         return build(HttpStatus.BAD_REQUEST, "Malformed request body",
                 List.of("Request body is missing, malformed or contains an invalid value"));
+    }
+
+    /** Invalid query/path values, including an unknown account-status filter. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex) {
+        String parameter = ex.getName() == null ? "request parameter" : ex.getName();
+        String message = "Invalid value for " + parameter;
+        return build(HttpStatus.BAD_REQUEST, message, List.of(message));
     }
 
     /**

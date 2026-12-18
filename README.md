@@ -15,8 +15,11 @@ wait for a global administrator's approval before receiving a JWT.
 - **Auth** — JWT (HS256) + BCrypt, email OTP verification, administrator
   approval, and roles `STUDENT` / `TEACHER` / `ADMIN` (teacher registration
   additionally requires a shared invitation code)
-- **Admin approvals** — environment-provisioned global admin lists accounts,
-  approves verified users, and rejects pending users without student/teacher access
+- **Admin registration review** — environment-provisioned global admin lists a
+  minimal registration DTO, approves verified users, and rejects pending users
+  with a required reason of at most 1000 characters. Exact retries are
+  idempotent, conflicting decisions return `409`, and decision email is sent
+  after commit without giving the admin student/teacher privileges
 - **Classrooms** — teacher-owned rooms, subject-prefixed join codes with legacy-code
   compatibility, and member management
 - **Assignments** — draft → published → archived lifecycle, marks + due-date
@@ -44,7 +47,7 @@ wait for a global administrator's approval before receiving a JWT.
 | Framework | Spring Boot 3.3.5 (Web, Data JPA, Security, Validation, Actuator) |
 | Build | Maven (`mvn -B clean package`) |
 | Database | PostgreSQL (Neon in production), H2 in PostgreSQL mode for tests |
-| Migrations | Flyway (`V1`–`V23`, `backend/src/main/resources/db/migration`) |
+| Migrations | Flyway (`V1`–`V24`, `backend/src/main/resources/db/migration`) |
 | Auth | jjwt 0.12 (HS256 JWT) + BCrypt password hashing |
 | AI | Gemini native REST `v1beta:generateContent` via `RestClient` |
 | API docs | springdoc-openapi 2.6 (`/v3/api-docs`, `/swagger-ui/index.html`) |
@@ -95,6 +98,38 @@ npx.cmd tsc --noEmit -p tsconfig.app.json
 npm.cmd run build
 ```
 
+The default Playwright audit in `e2e/full-audit.spec.js` is mocked. A separate
+real-API administrator review suite is in `e2e/admin-review.real-api.spec.js`;
+it is skipped unless explicitly enabled. See [Real-API administrator E2E](#real-api-administrator-e2e)
+for its disposable-account requirements.
+
+### Real-API administrator E2E
+
+Use only a disposable environment and fresh test accounts. Register two users
+through the real UI and verify both OTPs from their emails, leaving both
+accounts **verified and PENDING**. The suite deliberately does not read OTPs
+from a database or email provider. Each account is consumed by one decision and
+must be replaced before the next run. Decision notifications may send real
+email to these disposable addresses.
+
+Start the real backend and frontend and ensure the frontend's
+`VITE_API_BASE_URL` targets that backend. Inject `E2E_APPROVE_EMAIL`,
+`E2E_APPROVE_PASSWORD`, `E2E_REJECT_EMAIL`, and `E2E_REJECT_PASSWORD` as masked
+CI secrets or otherwise export them without writing them to disk. With those
+variables and `ADMIN_EMAIL`/`ADMIN_PASSWORD` already in the environment, run
+from `frontend/`:
+
+```bash
+E2E_REAL_API=1 \
+E2E_ADMIN_EMAIL="$ADMIN_EMAIL" \
+E2E_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+npm run test:e2e:real
+```
+
+`E2E_BASE_URL` can select an already-running frontend. Without `E2E_REAL_API=1`
+these two tests are skipped, so the mocked audit remains independent. Never
+commit credential files or paste real credentials into shell history.
+
 ## Architecture overview
 
 ```
@@ -126,7 +161,7 @@ PostgreSQL  (Flyway-managed schema; UUID PKs, enums as VARCHAR)
   unparseable) → `AiResponseValidator` (task ids/dates/hours/marks must match
   the database) → `AiService` (writes only after validation).
 
-## Database overview (Flyway V1–V23)
+## Database overview (Flyway V1–V24)
 
 | Table | Purpose | Key relationships |
 |---|---|---|
@@ -146,12 +181,13 @@ Conventions: UUID primary keys, enum columns as `VARCHAR`, `TEXT` for
 long-form content, `NUMERIC` for marks/hours, UTC timestamps.
 
 **Migrations** live in `backend/src/main/resources/db/migration` (`V1__…` …
-`V23__…`). Flyway runs automatically at application startup
-(`spring.flyway.enabled=true`). To add a migration: create the next
-`V24__description.sql`, keep it idempotent for fresh databases, and start the
-app — the schema tests (`SchemaValidationTest`) assert the Hibernate entities
-still `validate` against the migrated schema and that every
-`flyway_schema_history` row is `success=true`.
+`V24__…`). Flyway runs automatically at application startup
+(`spring.flyway.enabled=true`). To add a migration, create the next
+`V25__description.sql`; never edit an applied migration. Maven's test resources
+copy the production migrations into the H2 location, substituting only the
+H2-specific V20 and V23 scripts. The schema tests (`SchemaValidationTest` and
+`ApprovalMigrationTest`) assert the Hibernate mapping, migration history,
+grandfathered statuses, and nullable 1000-character rejection reason.
 
 ## Environment setup
 
@@ -224,21 +260,30 @@ The API listens on `http://localhost:8080` (override with `SERVER_PORT`).
    → `200 {message, email, requiresVerification, requiresApproval}`; no JWT is
    issued at registration (duplicate email → `409`).
 2. `POST /api/v1/auth/verify-otp` — `{"email","otp"}`. A verified and approved
-   account receives `{token, tokenType, expiresIn, user}`. A verified account
-   still awaiting a decision receives its safe user DTO with `requiresApproval=true`
-   and no token.
-3. An administrator reviews the account through `GET /api/v1/admin/users` and
-   `PATCH /api/v1/admin/users/{id}/approval`. Only verified accounts can be approved.
+   account receives `{token, tokenType, expiresIn, user}`. An account still
+   awaiting a decision receives its safe user DTO with `requiresApproval=true`
+   and no token; a rejected DTO also carries `user.rejectionReason`.
+3. An administrator reviews the account through `GET /api/v1/admin/users`
+   (optional `?status=PENDING|APPROVED|REJECTED`) and
+   `PATCH /api/v1/admin/users/{id}/approval`. Only verified accounts can be
+   approved. Rejection requires a trimmed, nonblank `reason` of at most 1000
+   characters. The list/review DTO contains only `id`, `name`, `email`, `role`,
+   `emailVerified`, `accountStatus`, `createdAt`, and `rejectionReason`.
+   A row lock serializes concurrent reviews. Repeating the exact same decision
+   returns the existing row without another email; a different decision or
+   rejection reason returns `409`. Decision email is dispatched after commit,
+   and a provider failure does not roll back the saved decision.
 4. `POST /api/v1/auth/login` — `{"email","password"}` → JWT for an approved,
    verified account. Bad credentials → `401`; an unverified email → `403` with
    `requiresVerification=true`; pending or rejected approval → `403` with
-   `requiresApproval=true` and `accountStatus`.
+   `requiresApproval=true` and `accountStatus`. A rejected response also
+   includes `rejectionReason` only after the credentials have been validated.
 5. Call protected endpoints with `Authorization: Bearer <token>`.
    Missing/invalid/expired tokens → `401` envelope; wrong role → `403`;
    foreign/hidden resources → `404`. An unverified, pending, or rejected account's
-   existing token also receives `401` on protected routes. Rejection therefore
-   takes effect on the token's next request; a fresh login returns the `403`
-   approval error described above.
+   existing token also receives `401` on protected routes. The review API does
+   not replace an already-recorded decision: conflicting requests return `409`
+   rather than revoking an approved account through a second decision.
 
 ### Gemini configuration (AI features)
 
@@ -270,8 +315,8 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | POST | `/auth/login` | public | Obtain JWT for verified + approved account → `{ token, tokenType: "Bearer", expiresIn (seconds), user }` |
 | GET | `/auth/me` | Bearer | Current user from the token (all roles) |
 | PUT | `/auth/profile` | Bearer | Update name → user DTO (all roles) |
-| GET | `/admin/users` | ADMIN | List/filter accounts and approval status |
-| PATCH | `/admin/users/{id}/approval` | ADMIN | Approve a verified account or reject a pending account |
+| GET | `/admin/users?status=PENDING` | ADMIN | List minimal registration DTOs; status filter is optional |
+| PATCH | `/admin/users/{id}/approval` | ADMIN | Approve a verified account or reject with `reason` (required, ≤1000); exact retry idempotent, conflict → 409 |
 | POST | `/classrooms` | TEACHER | Create classroom (required subject; server-generated subject-prefixed join code) |
 | GET | `/classrooms` | Bearer | TEACHER: own · STUDENT: joined classrooms |
 | POST | `/classrooms/join` | STUDENT | Join by code (unknown → 404, inactive → 422, duplicate → 409) |

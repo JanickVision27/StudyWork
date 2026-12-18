@@ -197,6 +197,7 @@ describe('registration and approval flow', () => {
         requiresApproval: true,
         accountStatus,
         email: student.email,
+        rejectionReason: accountStatus === 'REJECTED' ? 'Duplicate registration' : undefined,
       }, { status: 403 })),
     )
     renderApp('/login')
@@ -209,6 +210,9 @@ describe('registration and approval flow', () => {
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
     expect(window.localStorage.getItem('studywork.session')).toBeNull()
     expect(screen.queryByText(/session expired/i)).not.toBeInTheDocument()
+    if (accountStatus === 'REJECTED') {
+      expect(screen.getByText('Duplicate registration')).toBeInTheDocument()
+    }
   })
 
   it('clears a cached session when login requires email verification', async () => {
@@ -258,6 +262,35 @@ describe('registration and approval flow', () => {
     expect(window.localStorage.getItem('studywork.session')).toBeNull()
     expect(window.sessionStorage.getItem('studywork.session')).toBeNull()
   })
+
+  it('shows the rejection reason from a tokenless OTP response', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(`${BASE}/auth/verify-otp`, () => HttpResponse.json({
+        success: true,
+        data: {
+          token: null,
+          tokenType: null,
+          expiresIn: 0,
+          requiresApproval: true,
+          user: {
+            ...student,
+            accountStatus: 'REJECTED',
+            rejectionReason: 'Registration details are incomplete',
+          },
+        },
+      })),
+    )
+    renderApp(`/verify-otp?email=${encodeURIComponent(student.email)}`)
+
+    await user.type(await screen.findByLabelText(/6-digit code/i), '123456')
+    await user.click(screen.getByRole('button', { name: /verify email/i }))
+
+    expect(await screen.findByRole('heading', { name: 'Account not approved' })).toBeInTheDocument()
+    expect(screen.getByText('Registration details are incomplete')).toBeInTheDocument()
+    expect(window.localStorage.getItem('studywork.session')).toBeNull()
+    expect(window.sessionStorage.getItem('studywork.session')).toBeNull()
+  })
 })
 
 describe('route guards', () => {
@@ -296,6 +329,26 @@ describe('route guards', () => {
     await waitFor(() => expect(document.title).toBe('Teacher dashboard · StudyWork'))
     expect(screen.queryByRole('link', { name: /study tasks/i })).toBeNull()
   })
+
+  it.each([
+    ['PENDING', 'Waiting for admin approval', null],
+    ['REJECTED', 'Account not approved', 'Cached rejection explanation'],
+  ] as const)(
+    'clears a cached %s session before rendering a role dashboard',
+    async (accountStatus, heading, rejectionReason) => {
+      renderApp('/student', {
+        user: { ...student, accountStatus, rejectionReason },
+      })
+
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /my classrooms/i })).not.toBeInTheDocument()
+      expect(window.localStorage.getItem('studywork.session')).toBeNull()
+      expect(window.sessionStorage.getItem('studywork.session')).toBeNull()
+      if (rejectionReason) {
+        expect(screen.getByText(rejectionReason)).toBeInTheDocument()
+      }
+    },
+  )
 })
 
 describe('public credential failures', () => {

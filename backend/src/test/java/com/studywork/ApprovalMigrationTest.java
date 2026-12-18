@@ -9,7 +9,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Verifies V23 against real pre-migration rows, not just an empty schema. */
+/** Verifies V23/V24 against real pre-migration rows, not just an empty schema. */
 class ApprovalMigrationTest {
 
     @Test
@@ -47,6 +47,9 @@ class ApprovalMigrationTest {
                 "SELECT account_status FROM users WHERE id = ?", String.class, existingId);
         assertThat(existingStatus).isEqualTo("APPROVED");
         assertThat(jdbc.queryForObject(
+                "SELECT rejection_reason FROM users WHERE id = ?", String.class, existingId))
+                .isNull();
+        assertThat(jdbc.queryForObject(
                 "SELECT join_code FROM classrooms WHERE id = ?", String.class, classroomId))
                 .isEqualTo("OLD123");
 
@@ -57,6 +60,16 @@ class ApprovalMigrationTest {
         assertThat(jdbc.queryForObject(
                 "SELECT account_status FROM users WHERE id = ?", String.class, newId))
                 .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject(
+                "SELECT rejection_reason FROM users WHERE id = ?", String.class, newId))
+                .isNull();
+
+        String rejectionReason = "Please complete the registration details";
+        jdbc.update("UPDATE users SET account_status = 'REJECTED', rejection_reason = ? WHERE id = ?",
+                rejectionReason, existingId);
+        assertThat(jdbc.queryForObject(
+                "SELECT rejection_reason FROM users WHERE id = ?", String.class, existingId))
+                .isEqualTo(rejectionReason);
 
         // 24 prefix characters + dash + six suffix characters fits the new column.
         String longCode = "ABCDEFGHIJKLMNOPQRSTUVWX-7K2P9X";

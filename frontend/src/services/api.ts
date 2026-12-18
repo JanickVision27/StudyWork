@@ -42,10 +42,11 @@ export class ApiError extends Error {
   readonly requiresApproval?: boolean
   readonly accountStatus?: AccountStatus
   readonly email?: string
+  readonly rejectionReason?: string
 
   constructor(message: string, status: number, errors: string[] = [], code?: string,
     details: { requiresVerification?: boolean; requiresApproval?: boolean;
-      accountStatus?: AccountStatus; email?: string } = {}) {
+      accountStatus?: AccountStatus; email?: string; rejectionReason?: string } = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
@@ -55,6 +56,7 @@ export class ApiError extends Error {
     this.requiresApproval = details.requiresApproval
     this.accountStatus = details.accountStatus
     this.email = details.email
+    this.rejectionReason = details.rejectionReason
   }
 }
 
@@ -140,6 +142,7 @@ function unwrapError(error: AxiosError<ApiResponse<unknown>>): ApiError {
       requiresApproval?: boolean
       accountStatus?: AccountStatus
       email?: string
+      rejectionReason?: string
       error?: string
       message?: string
     }

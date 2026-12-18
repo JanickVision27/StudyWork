@@ -9,6 +9,7 @@ export interface UserResponse {
   email: string
   role: Role
   accountStatus?: AccountStatus
+  rejectionReason?: string | null
   emailVerified?: boolean
   profileImageUrl?: string | null
   phoneNumber?: string | null

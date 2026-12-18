@@ -1,5 +1,6 @@
 package com.studywork.service;
 
+import com.studywork.enums.AccountStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -19,6 +20,24 @@ class EmailServiceTest {
         EmailService emailService = new EmailService("", "", "StudyWork");
 
         assertDoesNotThrow(() -> emailService.sendOtpEmail("student@example.test", "A <Student>", "123456"));
+    }
+
+    @Test
+    void rejectionDecisionEmailContainsTheEscapedReason() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var emails = new EmailService("unused", "sender@example.test", "StudyWork",
+                "https://study.example.test/", builder);
+        server.expect(jsonPath("$.to[0].email").value("student@example.test"))
+                .andExpect(jsonPath("$.subject", containsString("registration decision")))
+                .andExpect(jsonPath("$.htmlContent",
+                        containsString("Missing &lt;ID&gt; &amp; supporting notes")))
+                .andRespond(withStatus(HttpStatus.CREATED));
+
+        emails.sendRegistrationDecisionEmail("student@example.test", "Student",
+                AccountStatus.REJECTED, "Missing <ID> & supporting notes");
+
+        server.verify();
     }
 
     @Test

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import Loader from '@/components/common/Loader'
 import { useAuth } from '@/context/AuthContext'
+import { approvalNavigationState } from '@/utils/approval'
 
 /**
  * ProtectedRoute — gate for every authenticated screen.
@@ -21,8 +22,16 @@ export interface ProtectedRouteProps {
 }
 
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isAuthenticated, status } = useAuth()
+  const { isAuthenticated, status, user } = useAuth()
   const location = useLocation()
+  const approval = user ? approvalNavigationState(user) : null
+
+  // Defense in depth for cached or unexpectedly returned unapproved DTOs.
+  // AuthProvider clears the session during bootstrap; this guard ensures the
+  // protected outlet is never rendered even for one render.
+  if (approval) {
+    return <Navigate to="/approval-pending" replace state={approval} />
+  }
 
   if (status === 'loading') {
     return <Loader full label="Checking your session" />
