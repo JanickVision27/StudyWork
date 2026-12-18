@@ -10,12 +10,13 @@ import {
   Mail,
   ShieldCheck,
 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import Button from '@/components/common/Button'
 import ErrorMessage from '@/components/common/ErrorMessage'
 import Input from '@/components/common/Input'
 import { useToast } from '@/components/common/Toast'
 import { authService } from '@/services/authService'
+import { useAuth } from '@/context/AuthContext'
 import { getErrorMessage } from '@/services/api'
 import useDocumentTitle from '@/hooks/useDocumentTitle'
 
@@ -56,7 +57,7 @@ type ResetValues = z.infer<typeof resetSchema>
 
 export default function ForgotPassword() {
   useDocumentTitle('Forgot password')
-  const navigate = useNavigate()
+  const { logout } = useAuth()
   const toast = useToast()
 
   const [step, setStep] = useState<1 | 2>(1)
@@ -109,7 +110,9 @@ export default function ForgotPassword() {
         result.message ||
           'Password has been successfully reset. Please log in with your new password.',
       )
-      navigate('/login', { replace: true })
+      // A reset ends the old browser session as well; otherwise the login
+      // route would immediately redirect back to the previous dashboard.
+      logout()
     } catch (error) {
       setSubmitError(getErrorMessage(error))
     } finally {

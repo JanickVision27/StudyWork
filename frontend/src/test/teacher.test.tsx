@@ -12,7 +12,7 @@ describe('assignment creation form', () => {
   it('validates every required field before saving a draft', async () => {
     const user = userEvent.setup()
     renderApp(`/teacher/classrooms/${classroom.id}/assignments/new`, { user: teacher })
-    expect(await screen.findByText(`Classroom: ${classroom.className}`)).toBeVisible()
+    expect(await screen.findByText(`Classroom: ${classroom.className} · ${classroom.subject}`)).toBeVisible()
 
     // The form pre-fills 100 marks, so clear it to exercise that rule too.
     await user.clear(screen.getByLabelText(/^total marks/i))

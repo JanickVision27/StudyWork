@@ -142,6 +142,9 @@ public class AssignmentService {
     public PageResponse<AssignmentSummaryResponse> getAssignments(String email,
                                                                   Pageable pageable) {
         User user = requireUser(email);
+        if (user.getRole() == Role.ADMIN) {
+            throw new ForbiddenException("Administrators cannot access portal assignments");
+        }
         Page<Assignment> page;
         if (user.getRole() == Role.TEACHER) {
             page = assignmentRepository.findByTeacherId(user.getId(), pageable);

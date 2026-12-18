@@ -1,5 +1,6 @@
 package com.studywork;
 
+import com.studywork.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,21 +35,16 @@ class StudyTaskIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private UserRepository users;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     private String studentAToken;
     private String studentBToken;
 
     private String register(String name) throws Exception {
-        String email = "user-" + UUID.randomUUID() + "@studywork.test";
-        String response = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"" + name + "\",\"email\":\"" + email
-                                + "\",\"password\":\"password123\","
-                                + "\"role\":\"STUDENT\"}"))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.parse(response).read("$.data.token", String.class);
+        return TestAccountSupport.registerToken(mockMvc, users, "STUDENT", name);
     }
 
     @BeforeEach

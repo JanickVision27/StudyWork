@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   PenLine,
   School,
+  ShieldCheck,
   Sparkles,
   User,
 } from 'lucide-react'
@@ -58,8 +59,15 @@ export const TEACHER_NAV: NavItem[] = [
   { to: '/teacher/profile', label: 'Profile', icon: User },
 ]
 
-/** Nav list for a role; students/teachers never see each other's links. */
+/** Administrator sidebar: account approvals and profile. */
+export const ADMIN_NAV: NavItem[] = [
+  { to: '/admin', label: 'Account Approvals', icon: ShieldCheck, end: true },
+  { to: '/admin/profile', label: 'Profile', icon: User },
+]
+
+/** Nav list for a role; each role only sees its own links. */
 export function navForRole(role: Role | null | undefined): NavItem[] {
+  if (role === 'ADMIN') return ADMIN_NAV
   return role === 'TEACHER' ? TEACHER_NAV : STUDENT_NAV
 }
 

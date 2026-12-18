@@ -12,9 +12,10 @@ import java.util.TimeZone;
  *
  * <p>Entry point of the Spring Boot application.</p>
  *
- * <p>Architecture: Controller → Service → Repository → Database. Only two roles exist:
- * {@code STUDENT} and {@code TEACHER}. The API surface uses DTOs only — JPA entities are
- * never exposed.</p>
+ * <p>Architecture: Controller → Service → Repository → Database. Public registration
+ * supports {@code STUDENT} and {@code TEACHER}; a configuration-provisioned
+ * {@code ADMIN} manages account approval. The API surface uses DTOs only — JPA
+ * entities are never exposed.</p>
  */
 @SpringBootApplication
 @EnableAsync

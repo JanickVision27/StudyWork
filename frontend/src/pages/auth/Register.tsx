@@ -144,7 +144,8 @@ export default function Register() {
             Create your account
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Join StudyWork as a student or a teacher
+            Join StudyWork as a student or a teacher. After email verification,
+            an administrator must approve your account before you can log in.
           </p>
         </div>
 

@@ -16,8 +16,10 @@ const Home = lazy(() => import("@/pages/shared/Home"));
 const Login = lazy(() => import("@/pages/auth/Login"));
 const Register = lazy(() => import("@/pages/auth/Register"));
 const VerifyOtp = lazy(() => import("@/pages/auth/VerifyOtp"));
+const ApprovalPending = lazy(() => import("@/pages/auth/ApprovalPending"));
 const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
 const Profile = lazy(() => import("@/pages/shared/Profile"));
+const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 const AssignmentDetails = lazy(
   () => import("@/pages/student/AssignmentDetails"),
 );
@@ -51,9 +53,10 @@ const TeacherSubmissions = lazy(
 /**
  * Route table.
  *
- * Public  → `/`, `/login`, `/register`
- * Private → `/student/*` (STUDENT only) and `/teacher/*` (TEACHER only),
- *           all rendered inside `DashboardLayout` (sidebar + header + drawer).
+ * Public  → `/`, `/login`, `/register`, `/verify-otp`, `/forgot-password`,
+ *           `/approval-pending`
+ * Private → `/student/*` (STUDENT only), `/teacher/*` (TEACHER only), and
+ *           `/admin/*` (ADMIN only), all rendered inside `DashboardLayout`.
  * `*`     → NotFound
  *
  * `ProtectedRoute` as a layout route renders `<Outlet/>`; `RoleBasedRoute`
@@ -70,6 +73,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="/approval-pending" element={<ApprovalPending />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
         {/* Authenticated shell — one layout wraps both role groups. */}
@@ -247,6 +251,24 @@ export default function AppRoutes() {
             path="/teacher/profile"
             element={
               <RoleBasedRoute role="TEACHER">
+                <Profile />
+              </RoleBasedRoute>
+            }
+          />
+
+          {/* Global administrator */}
+          <Route
+            path="/admin"
+            element={
+              <RoleBasedRoute role="ADMIN">
+                <AdminDashboard />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
+            path="/admin/profile"
+            element={
+              <RoleBasedRoute role="ADMIN">
                 <Profile />
               </RoleBasedRoute>
             }

@@ -20,8 +20,8 @@ import { formatDate } from '@/utils/dates'
 import { userSettingsService } from '@/services/userSettingsService'
 
 /**
- * Profile — `/student/profile` and `/teacher/profile` (same component, the
- * surrounding `RoleBasedRoute` decides who may open it).
+ * Profile — `/student/profile`, `/teacher/profile`, and `/admin/profile`
+ * (same component; the surrounding `RoleBasedRoute` decides who may open it).
  *
  * Reads `GET /auth/me` (kept fresh, independent of the cached auth session)
  * and allows the one edit the backend supports: **name** via
@@ -68,7 +68,11 @@ export default function Profile() {
     queryKey: ['auth', 'me'],
     queryFn: () => authService.getCurrentUser(),
   })
-  const reminderQuery = useQuery({ queryKey: ['users', 'reminder-preference'], queryFn: userSettingsService.getReminderPreference })
+  const reminderQuery = useQuery({
+    queryKey: ['users', 'reminder-preference'],
+    queryFn: userSettingsService.getReminderPreference,
+    enabled: meQuery.data?.role === 'STUDENT' || meQuery.data?.role === 'TEACHER',
+  })
 
   const uploadAvatar = async (file?: File) => {
     if (!file) return
@@ -271,11 +275,12 @@ export default function Profile() {
             {me.role === 'STUDENT' ? <>
               <Input label="Roll number" {...register('rollNumber')} /><Input label="Academic year" {...register('academicYear')} />
               <Input label="Semester" {...register('semester')} /><Input label="Skills" {...register('skills')} />
-            </> : <>
+            </> : null}
+            {me.role === 'TEACHER' ? <>
               <Input label="Employee ID" {...register('employeeId')} /><Input label="Designation" {...register('designation')} />
               <Input label="Qualification" {...register('qualification')} /><Input label="Specialization" {...register('specialization')} />
               <Input label="Years of experience" type="number" min="0" {...register('yearsOfExperience')} /><Input label="Subjects taught" {...register('subjectsTaught')} />
-            </>}
+            </> : null}
             </fieldset>
 
             <div className="flex items-center gap-3">
@@ -301,7 +306,7 @@ export default function Profile() {
           </form>
         </Card>
       </div>
-      <Card>
+      {me.role !== 'ADMIN' ? <Card>
         <h2 className="text-base font-semibold text-slate-900">Due date reminders</h2>
         <p className="mt-1 text-sm text-slate-500">Get an email reminder for published assignments you have not submitted yet.</p>
         <label className="mt-4 block max-w-sm text-sm font-medium text-slate-700">Remind me
@@ -309,7 +314,7 @@ export default function Profile() {
             <option value={1}>1 day before</option><option value={2}>2 days before</option><option value={7}>1 week before</option><option value={0}>Off</option>
           </select>
         </label>
-      </Card>
+      </Card> : null}
     </div>
   )
 }

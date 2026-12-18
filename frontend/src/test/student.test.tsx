@@ -106,7 +106,7 @@ describe('study task CRUD', () => {
 })
 
 describe('join a classroom', () => {
-  it('keeps submit disabled until the join code is 6–8 characters', async () => {
+  it('accepts a subject-based code and preserves its dash', async () => {
     const user = userEvent.setup()
     let joined: unknown = null
     server.use(
@@ -117,21 +117,42 @@ describe('join a classroom', () => {
     )
 
     renderWithProviders(<MyClassrooms />, { route: '/student/classrooms', user: student })
-
     await user.click(await screen.findByRole('button', { name: /join classroom/i }))
     const dialog = await screen.findByRole('dialog')
     const submit = within(dialog).getByRole('button', { name: /join classroom/i })
     const input = within(dialog).getByLabelText(/^join code/i)
 
-    // Too short → the backend `@Size(6,8)` is enforced client-side too.
-    expect(submit).toBeDisabled()
+    await user.type(input, 'maths-7k2p9x')
+    expect(input).toHaveValue('MATHS-7K2P9X')
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+
+    expect(await screen.findByText('Joined successfully')).toBeInTheDocument()
+    await waitFor(() => expect(joined).toEqual({ joinCode: 'MATHS-7K2P9X' }))
+  })
+
+  it('continues to accept a legacy six-character code', async () => {
+    const user = userEvent.setup()
+    let joined: unknown = null
+    server.use(
+      http.post(`${BASE}/classrooms/join`, async ({ request }) => {
+        joined = await request.json()
+        return ok(classroom, 'Joined successfully')
+      }),
+    )
+
+    renderWithProviders(<MyClassrooms />, { route: '/student/classrooms', user: student })
+    await user.click(await screen.findByRole('button', { name: /join classroom/i }))
+    const dialog = await screen.findByRole('dialog')
+    const submit = within(dialog).getByRole('button', { name: /join classroom/i })
+    const input = within(dialog).getByLabelText(/^join code/i)
+
     await user.type(input, 'abc')
     expect(submit).toBeDisabled()
-
     await user.type(input, 'def')
     expect(submit).toBeEnabled()
-
     await user.click(submit)
+
     expect(await screen.findByText('Joined successfully')).toBeInTheDocument()
     await waitFor(() => expect(joined).toEqual({ joinCode: 'ABCDEF' }))
   })

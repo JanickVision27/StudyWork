@@ -147,8 +147,9 @@
     </dependencies>
 
     <build>
-        <!-- Keep deployed migration checksums intact. Only the H2 test location
-             substitutes V20; all other migrations come from the production set. -->
+        <!-- Keep deployed migration checksums intact. The H2 test location
+             substitutes V20 and V23 where PostgreSQL/H2 DDL syntax differs;
+             all other migrations come from the production set. -->
         <testResources>
             <testResource>
                 <directory>src/test/resources</directory>
@@ -158,6 +159,7 @@
                 <targetPath>db/h2-migration</targetPath>
                 <excludes>
                     <exclude>V20__add_study_task_reminders.sql</exclude>
+                    <exclude>V23__admin_account_approval_and_subject_join_codes.sql</exclude>
                 </excludes>
             </testResource>
         </testResources>

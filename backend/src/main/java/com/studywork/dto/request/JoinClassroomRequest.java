@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 public class JoinClassroomRequest {
 
     @NotBlank(message = "Join code is required")
-    @Size(min = 6, max = 8, message = "Join code must be 6 to 8 characters")
+    @Size(min = 6, max = 40, message = "Join code must be 6 to 40 characters")
     private String joinCode;
 
     public JoinClassroomRequest() {

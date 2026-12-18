@@ -7,8 +7,10 @@ import com.studywork.dto.response.ClassroomResponse;
 import com.studywork.entity.ClassMember;
 import com.studywork.entity.Classroom;
 import com.studywork.entity.User;
+import com.studywork.enums.AccountStatus;
 import com.studywork.enums.ClassMemberStatus;
 import com.studywork.enums.Role;
+import com.studywork.exception.BadRequestException;
 import com.studywork.exception.BusinessRuleException;
 import com.studywork.exception.DuplicateResourceException;
 import com.studywork.exception.ForbiddenException;
@@ -33,7 +35,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,6 +97,8 @@ class ClassroomServiceTest {
         u.setEmail(email);
         u.setFullName(email);
         u.setRole(role);
+        u.setAccountStatus(AccountStatus.APPROVED);
+        u.setEmailVerified(true);
         when(userRepository.findByEmail(email)).thenReturn(Optional.of(u));
         return u;
     }
@@ -118,7 +124,7 @@ class ClassroomServiceTest {
     // ------------------------------------------------------------------
 
     @Test
-    void teacherCreatesClassroomWithSevenCharJoinCode() {
+    void teacherCreatesClassroomWithFullSubjectPrefixAndRandomSuffix() {
         ClassroomResponse response = service.createClassroom(
                 "a@study.test", createRequest("Algebra"));
 
@@ -129,9 +135,41 @@ class ClassroomServiceTest {
         assertThat(response.getSubject()).isEqualTo("Mathematics");
         assertThat(saved.getTeacher().getId()).isEqualTo(teacherA.getId());
         assertThat(saved.isActive()).isTrue();
-        // 7 chars from the no-I/O alphabet, digits 2-9 only
-        assertThat(saved.getJoinCode()).matches("[A-HJ-NP-Z2-9]{7}");
+        assertThat(saved.getJoinCode()).matches("MATHEMATICS-[A-HJ-KM-NP-Z2-9]{6}");
         assertThat(response.getJoinCode()).isEqualTo(saved.getJoinCode());
+    }
+
+    @Test
+    void subjectIsRequiredForNewClassroom() {
+        CreateClassroomRequest request = createRequest("Algebra");
+        request.setSubject("  ");
+
+        assertThatThrownBy(() -> service.createClassroom("a@study.test", request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Subject");
+        verify(classroomRepository, never()).save(any());
+    }
+
+    @Test
+    void longAndPunctuatedSubjectsAreSafelyNormalized() {
+        assertThat(ClassroomService.joinCodePrefix("Computer Science")).isEqualTo("COMPUTERSCIENCE");
+        assertThat(ClassroomService.joinCodePrefix("Crème brûlée")).isEqualTo("CREMEBRULEE");
+        assertThat(ClassroomService.joinCodePrefix("!!!")).isEqualTo("CLASS");
+        String longPrefix = ClassroomService.joinCodePrefix(
+                "Advanced Quantum Computing And Computational Mathematics");
+        assertThat(longPrefix).hasSize(24);
+        assertThat(longPrefix + "-7K2P9X").hasSize(31);
+    }
+
+    @Test
+    void generationRetriesWhenRandomCandidateAlreadyExists() {
+        when(classroomRepository.existsByJoinCode(anyString())).thenReturn(true, false);
+
+        ClassroomResponse response = service.createClassroom(
+                "a@study.test", createRequest("Algebra"));
+
+        assertThat(response.getJoinCode()).startsWith("MATHEMATICS-");
+        verify(classroomRepository, times(2)).existsByJoinCode(anyString());
     }
 
     @Test
@@ -159,6 +197,20 @@ class ClassroomServiceTest {
         assertThat(captor.getValue().getStatus()).isEqualTo(ClassMemberStatus.ACTIVE);
         assertThat(captor.getValue().getStudent().getId()).isEqualTo(student.getId());
         assertThat(response.getId()).isEqualTo(room.getId());
+    }
+
+    @Test
+    void studentJoinsWithLowercaseSubjectBasedCode() {
+        Classroom room = ownedClassroom(teacherA);
+        room.setJoinCode("MATHS-7K2P9X");
+        when(classroomRepository.findByJoinCode("MATHS-7K2P9X")).thenReturn(Optional.of(room));
+        JoinClassroomRequest join = new JoinClassroomRequest();
+        join.setJoinCode("maths-7k2p9x");
+
+        ClassroomResponse response = service.joinClassroom("s@study.test", join);
+
+        assertThat(response.getId()).isEqualTo(room.getId());
+        verify(classMemberRepository).save(any(ClassMember.class));
     }
 
     @Test
@@ -218,6 +270,29 @@ class ClassroomServiceTest {
                 .isInstanceOf(ForbiddenException.class);
         verify(classroomRepository, never()).save(any());
         verify(classroomRepository, never()).delete(any(Classroom.class));
+    }
+
+    @Test
+    void editingSubjectDoesNotRegenerateExistingJoinCode() {
+        Classroom room = ownedClassroom(teacherA);
+        room.setSubject("Mathematics");
+        room.setJoinCode("MATHS-7K2P9X");
+        UpdateClassroomRequest update = new UpdateClassroomRequest();
+        update.setSubject("Physics");
+
+        ClassroomResponse response = service.updateClassroom("a@study.test", room.getId(), update);
+
+        assertThat(response.getSubject()).isEqualTo("Physics");
+        assertThat(response.getJoinCode()).isEqualTo("MATHS-7K2P9X");
+    }
+
+    @Test
+    void administratorCannotListPortalClassrooms() {
+        User admin = user("admin@study.test", Role.ADMIN);
+
+        assertThatThrownBy(() -> service.getClassrooms(admin.getEmail()))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("Administrators");
     }
 
     @Test

@@ -76,9 +76,12 @@ export const STATUS_STYLES: Record<string, BadgeTone> = {
   ACTIVE: 'success',
   INACTIVE: 'warning',
   REMOVED: 'danger',
-  // Roles
+  // Account approval and roles
+  PENDING: 'warning',
+  REJECTED: 'danger',
   STUDENT: 'indigo',
   TEACHER: 'purple',
+  ADMIN: 'danger',
 }
 
 /** Human-friendly label: `IN_PROGRESS` → `In progress`. */

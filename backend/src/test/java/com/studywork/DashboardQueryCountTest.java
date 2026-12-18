@@ -7,6 +7,7 @@ import com.studywork.entity.Feedback;
 import com.studywork.entity.StudyTask;
 import com.studywork.entity.Submission;
 import com.studywork.entity.User;
+import com.studywork.enums.AccountStatus;
 import com.studywork.enums.AssignmentStatus;
 import com.studywork.enums.ClassMemberStatus;
 import com.studywork.enums.Role;
@@ -83,6 +84,8 @@ class DashboardQueryCountTest {
         teacher.setEmail("teacher-seed@studywork.test");
         teacher.setPassword("{noop}x");
         teacher.setRole(Role.TEACHER);
+        teacher.setAccountStatus(AccountStatus.APPROVED);
+        teacher.setEmailVerified(true);
         teacher = userRepository.save(teacher);
 
         User student = new User();
@@ -90,12 +93,15 @@ class DashboardQueryCountTest {
         student.setEmail("student-seed@studywork.test");
         student.setPassword("{noop}x");
         student.setRole(Role.STUDENT);
+        student.setAccountStatus(AccountStatus.APPROVED);
+        student.setEmailVerified(true);
         student = userRepository.save(student);
 
         for (int c = 0; c < 5; c++) {
             Classroom classroom = new Classroom();
             classroom.setTeacher(teacher);
             classroom.setClassName("Room " + c);
+            classroom.setSubject("Mathematics");
             classroom.setJoinCode("SEED" + c + "XYZ");
             classroom.setActive(true);
             classroom = classroomRepository.save(classroom);

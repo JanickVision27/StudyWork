@@ -1,8 +1,9 @@
 package com.studywork.dto.response;
 
 /**
- * POST /api/v1/auth/register and /login response body:
- * token, tokenType, expiresIn (SECONDS), and user info.
+ * Authentication response. Approved users receive a bearer token; users still
+ * awaiting an administrator decision receive their safe profile with a null
+ * token and {@code requiresApproval=true}.
  */
 public class AuthResponse {
 
@@ -10,15 +11,21 @@ public class AuthResponse {
     private String tokenType;
     private long expiresIn;
     private UserResponse user;
+    private boolean requiresApproval;
 
     public AuthResponse() {
     }
 
     public AuthResponse(String token, long expiresInSeconds, UserResponse user) {
         this.token = token;
-        this.tokenType = "Bearer";
+        this.tokenType = token == null ? null : "Bearer";
         this.expiresIn = expiresInSeconds;
         this.user = user;
+        this.requiresApproval = token == null;
+    }
+
+    public static AuthResponse awaitingApproval(UserResponse user) {
+        return new AuthResponse(null, 0, user);
     }
 
     public String getToken() {
@@ -52,5 +59,13 @@ public class AuthResponse {
 
     public void setUser(UserResponse user) {
         this.user = user;
+    }
+
+    public boolean isRequiresApproval() {
+        return requiresApproval;
+    }
+
+    public void setRequiresApproval(boolean requiresApproval) {
+        this.requiresApproval = requiresApproval;
     }
 }

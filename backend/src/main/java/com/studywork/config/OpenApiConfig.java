@@ -40,9 +40,11 @@ public class OpenApiConfig {
                                 study plans (Gemini) and role-based dashboards.
 
                                 Register with role STUDENT, or TEACHER with the shared
-                                invitation code, then call /api/v1/auth/login to obtain a
-                                JWT. Attach it as `Authorization: Bearer <token>` to every
-                                protected request. All responses use the envelope
+                                invitation code, verify the emailed OTP, and wait for an
+                                administrator to approve the account. Then call
+                                /api/v1/auth/login to obtain a JWT. Attach it as
+                                `Authorization: Bearer <token>` to every protected request.
+                                All responses use the envelope
                                 `{success, message, data, errors}`.""")
                         .contact(new Contact().name("StudyWork")))
                 .components(new Components()

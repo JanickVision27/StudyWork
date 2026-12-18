@@ -19,8 +19,8 @@ import java.util.List;
  * Extracts {@code Authorization: Bearer <token>}, validates it and populates
  * the {@link org.springframework.security.core.context.SecurityContext}.
  *
- * <p>Public endpoints (register, login) are skipped so that no token is
- * processed there, per spec. Invalid/expired tokens simply leave the context
+ * <p>Public credential, OTP, and password-reset endpoints are skipped so that
+ * no token is processed there. Invalid/expired tokens simply leave the context
  * empty — the {@link AuthEntryPoint} then answers 401 when a protected
  * resource is requested.</p>
  */
@@ -51,7 +51,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        // Skip public endpoints (register, login) entirely.
+        // Skip all six public credential/OTP/password-reset endpoints entirely.
         if (PUBLIC_MATCHERS.stream().anyMatch(m -> m.matches(request))) {
             filterChain.doFilter(request, response);
             return;
@@ -67,15 +67,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             if (jwtService.validateToken(token)) {
                 String email = jwtService.extractEmail(token);
-                UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                UserDetails userDetails = userDetailsService.loadApprovedUserByUsername(email);
 
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                userDetails, null, userDetails.getAuthorities());
-                authentication.setDetails(
-                        new WebAuthenticationDetailsSource().buildDetails(request));
+                if (userDetails != null) {
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails, null, userDetails.getAuthorities());
+                    authentication.setDetails(
+                            new WebAuthenticationDetailsSource().buildDetails(request));
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             }
         } catch (RuntimeException ex) {
             // Invalid token / unknown user → leave the context empty; the

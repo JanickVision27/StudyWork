@@ -7,7 +7,9 @@ import com.studywork.dto.response.AuthResponse;
 import com.studywork.dto.response.UserResponse;
 import com.studywork.dto.response.RegistrationResponse;
 import com.studywork.entity.User;
+import com.studywork.enums.AccountStatus;
 import com.studywork.enums.Role;
+import com.studywork.exception.AccountNotApprovedException;
 import com.studywork.exception.BadRequestException;
 import com.studywork.exception.DuplicateResourceException;
 import com.studywork.exception.ResourceNotFoundException;
@@ -120,18 +122,30 @@ public class AuthService {
             }
         }
 
-        User user = userRepository.findByEmail(email).orElseGet(User::new);
-        if (user.getId() != null && user.isEmailVerified()) {
+        java.util.Optional<User> existing = userRepository.findByEmail(email);
+        User user = existing.orElseGet(User::new);
+        if (existing.isPresent() && user.isEmailVerified()) {
             throw new DuplicateResourceException("Email already registered");
         }
         user.setFullName(request.getName().trim());
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(role);
+        // Only a newly created account enters the approval queue. In particular,
+        // re-registering a legacy unverified account must not remove its
+        // grandfathered APPROVED status from the V23 migration.
+        if (existing.isEmpty()) {
+            user.setAccountStatus(AccountStatus.PENDING);
+        }
         setNewOtp(user);
         userRepository.save(user);
         emailService.sendOtpEmail(email, user.getFullName(), user.getVerificationOtp());
-        return new RegistrationResponse("Registration initiated. Please verify your email with the OTP sent.", email, true);
+        boolean requiresApproval = !user.isApproved();
+        return new RegistrationResponse(
+                requiresApproval
+                        ? "Registration initiated. Verify your email, then wait for administrator approval."
+                        : "Registration initiated. Please verify your email with the OTP sent.",
+                email, true, requiresApproval);
     }
 
     /** POST /api/v1/auth/login */
@@ -151,6 +165,7 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
         if (!user.isEmailVerified()) throw new EmailNotVerifiedException(user.getEmail());
+        if (!user.isApproved()) throw new AccountNotApprovedException(user.getEmail(), user.getAccountStatus());
         return buildAuthResponse(user);
     }
 
@@ -166,7 +181,9 @@ public class AuthService {
         user.setEmailVerified(true);
         user.setVerificationOtp(null);
         user.setOtpExpiryTime(null);
-        return buildAuthResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        return saved.isApproved() ? buildAuthResponse(saved)
+                : AuthResponse.awaitingApproval(UserResponse.from(saved));
     }
 
     @Transactional
@@ -290,6 +307,7 @@ public class AuthService {
     }
 
     private AuthResponse buildAuthResponse(User user) {
+        if (!user.isApproved()) return AuthResponse.awaitingApproval(UserResponse.from(user));
         String token = jwtService.generateToken(user);
         long expiresInSeconds = jwtService.getExpirationMillis() / 1000;
         return new AuthResponse(token, expiresInSeconds, UserResponse.from(user));
@@ -301,7 +319,9 @@ public class AuthService {
             throw new BadRequestException("Role is required (STUDENT or TEACHER)");
         }
         try {
-            return Role.valueOf(rawRole.trim().toUpperCase());
+            Role role = Role.valueOf(rawRole.trim().toUpperCase());
+            if (role == Role.ADMIN) throw new BadRequestException("Invalid role: must be STUDENT or TEACHER");
+            return role;
         } catch (IllegalArgumentException ex) {
             throw new BadRequestException("Invalid role: must be STUDENT or TEACHER");
         }

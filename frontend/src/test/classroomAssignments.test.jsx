@@ -41,7 +41,7 @@ it('creates work using the classroom path, without a selectable classroom', asyn
   }))
   renderApp(room, { user: teacher })
   await user.click(await screen.findByRole('button', { name: 'Create assignment' }))
-  expect(await screen.findByText(`Classroom: ${classroom.className}`)).toBeVisible()
+  expect(await screen.findByText(`Classroom: ${classroom.className} · ${classroom.subject}`)).toBeVisible()
   expect(screen.queryByRole('combobox', { name: /classroom/i })).toBeNull()
   await user.type(screen.getByLabelText(/^Title/), 'Lab work')
   fireEvent.change(screen.getByLabelText(/Due date and time/), { target: { value: '2099-05-10T10:00' } })

@@ -27,6 +27,7 @@ export interface RoleBasedRouteProps {
 
 /** Canonical dashboard path for a role (post-login redirect target). */
 export function roleHomePath(role: Role | null | undefined): string {
+  if (role === 'ADMIN') return '/admin'
   return role === 'TEACHER' ? '/teacher' : '/student'
 }
 

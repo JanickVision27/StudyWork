@@ -67,10 +67,27 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), List.of(ex.getMessage()));
     }
 
+    @ExceptionHandler(AccountNotApprovedException.class)
+    public ResponseEntity<Map<String, Object>> handleAccountNotApproved(AccountNotApprovedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                "success", false,
+                "error", ex.getMessage(),
+                "message", ex.getMessage(),
+                "errors", List.of(ex.getMessage()),
+                "requiresApproval", true,
+                "accountStatus", ex.getAccountStatus().name(),
+                "email", ex.getEmail()));
+    }
+
     @ExceptionHandler(EmailNotVerifiedException.class)
     public ResponseEntity<Map<String, Object>> handleEmailNotVerified(EmailNotVerifiedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                "error", "Email not verified", "requiresVerification", true, "email", ex.getEmail()));
+                "success", false,
+                "error", "Email not verified",
+                "message", "Email not verified",
+                "errors", List.of("Email not verified"),
+                "requiresVerification", true,
+                "email", ex.getEmail()));
     }
 
     @ExceptionHandler(DuplicateResourceException.class)

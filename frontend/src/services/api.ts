@@ -1,6 +1,6 @@
 import axios from 'axios'
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios'
-import type { ApiResponse } from '@/types/common'
+import type { AccountStatus, ApiResponse } from '@/types/common'
 import type { UserResponse } from '@/types/auth'
 
 /**
@@ -10,13 +10,14 @@ import type { UserResponse } from '@/types/auth'
  *  - base URL comes from `VITE_API_BASE_URL` (default `/api/v1`, proxied by Vite)
  *  - request interceptor attaches `Authorization: Bearer <token>`
  *  - response interceptor unwraps failures into `ApiError` (status + message)
- *  - a 401 clears the stored session and notifies `AuthContext`
- *    (which redirects to `/login` and shows "Session expired…")
+ *  - a protected endpoint's 401 clears the stored session and notifies
+ *    `AuthContext` (which redirects to `/login` and shows "Session expired…");
+ *    public credential-form 401s do not
  *  - timeouts: 10 s default, 180 s for AI calls including provider failover
  *
  * Storage strategy (documented): the JWT lives in `localStorage` under
  * `studywork.session` as `{ token, expiresAt, user }`. It is cleared on
- * logout, on any 401, and when `expiresAt` has passed.
+ * logout, on a protected endpoint's 401, and when `expiresAt` has passed.
  */
 
 /** Storage keys for the auth session (see `readSession` for the strategy). */
@@ -38,16 +39,21 @@ export class ApiError extends Error {
   readonly errors: string[]
   readonly code?: string
   readonly requiresVerification?: boolean
+  readonly requiresApproval?: boolean
+  readonly accountStatus?: AccountStatus
   readonly email?: string
 
   constructor(message: string, status: number, errors: string[] = [], code?: string,
-    details: { requiresVerification?: boolean; email?: string } = {}) {
+    details: { requiresVerification?: boolean; requiresApproval?: boolean;
+      accountStatus?: AccountStatus; email?: string } = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.errors = errors
     this.code = code
     this.requiresVerification = details.requiresVerification
+    this.requiresApproval = details.requiresApproval
+    this.accountStatus = details.accountStatus
     this.email = details.email
   }
 }
@@ -127,9 +133,18 @@ function unwrapError(error: AxiosError<ApiResponse<unknown>>): ApiError {
   const errors = Array.isArray(body?.errors) ? body.errors.filter(Boolean) : []
 
   // Envelope-driven message (backend: `errors[0] ?? message`).
-  if (body && typeof body === 'object' && 'requiresVerification' in body) {
-    const detail = body as { requiresVerification?: boolean; email?: string; error?: string }
-    return new ApiError(detail.error ?? 'Email not verified', status, errors, error.code, detail)
+  if (body && typeof body === 'object' &&
+    ('requiresVerification' in body || 'requiresApproval' in body)) {
+    const detail = body as {
+      requiresVerification?: boolean
+      requiresApproval?: boolean
+      accountStatus?: AccountStatus
+      email?: string
+      error?: string
+      message?: string
+    }
+    const fallback = detail.requiresApproval ? 'Account approval required' : 'Email not verified'
+    return new ApiError(detail.error ?? detail.message ?? fallback, status, errors, error.code, detail)
   }
   if (errors.length > 0) return new ApiError(errors[0], status, errors, error.code)
   if (body?.message) return new ApiError(body.message, status, errors, error.code)
@@ -147,12 +162,38 @@ function unwrapError(error: AxiosError<ApiResponse<unknown>>): ApiError {
   return new ApiError('Something went wrong. Please try again.', status, [], error.code)
 }
 
-/** Endpoints whose 401 is an ordinary "wrong password" — never a session expiry. */
-const CREDENTIAL_ENDPOINTS = ['/auth/login', '/auth/register']
+/**
+ * Public credential endpoints. Their 401/400 responses are form errors, not
+ * evidence that an existing browser session expired. Keep this list aligned
+ * with SecurityConfig and JwtAuthenticationFilter's public matchers.
+ */
+const PUBLIC_AUTH_ENDPOINTS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/verify-otp',
+  '/auth/resend-otp',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+]
 
-function isCredentialRequest(config?: { url?: string }): boolean {
-  const url = config?.url ?? ''
-  return CREDENTIAL_ENDPOINTS.some((endpoint) => url.includes(endpoint))
+function pathName(url: string): string {
+  return new URL(url, window.location.origin).pathname.replace(/\/+$/, '')
+}
+
+function isCredentialRequest(config?: { url?: string; baseURL?: string }): boolean {
+  const base = config?.baseURL ?? API_BASE_URL
+  const requested = config?.url ?? ''
+  const basePath = pathName(base)
+  // Axios combines a relative request with baseURL rather than letting a
+  // leading slash replace the base path. Match that behavior, then compare the
+  // complete endpoint path instead of using an unsafe substring test.
+  const requestPath = /^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(requested)
+    ? pathName(requested)
+    : pathName(`${base.replace(/\/+$/, '')}/${requested.replace(/^\/+/, '')}`)
+  const relativePath = basePath && requestPath.startsWith(`${basePath}/`)
+    ? requestPath.slice(basePath.length)
+    : requestPath
+  return PUBLIC_AUTH_ENDPOINTS.some((endpoint) => relativePath === endpoint)
 }
 
 /**
@@ -187,7 +228,8 @@ function createInstance(timeout: number): AxiosInstance {
       const axiosError = error as AxiosError<ApiResponse<unknown>>
       const apiError = unwrapError(axiosError)
 
-      // 401 outside of login/register → the session is dead.
+      // Only a protected endpoint's 401 means the session is dead. Invalid
+      // OTPs, reset codes, and login credentials must remain ordinary form errors.
       if (apiError.status === 401 && !isCredentialRequest(axiosError.config)) {
         clearSession()
         window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))

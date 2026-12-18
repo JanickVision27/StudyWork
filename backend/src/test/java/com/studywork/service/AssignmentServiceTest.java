@@ -313,6 +313,16 @@ class AssignmentServiceTest {
     }
 
     @Test
+    void administratorCannotListPortalAssignments() {
+        User admin = user("admin@study.test", Role.ADMIN);
+
+        assertThatThrownBy(() -> service.getAssignments(
+                admin.getEmail(), org.springframework.data.domain.Pageable.unpaged()))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("Administrators");
+    }
+
+    @Test
     void classroomOwnershipAndRoleAreRequiredEvenForStaleAssignmentOwners() {
         Assignment work = assignment(roomB, teacherA, AssignmentStatus.PUBLISHED);
         assertThatThrownBy(() -> service.deleteAssignment(teacherA.getEmail(), work.getId()))

@@ -27,11 +27,12 @@ import type { Role } from '@/types/common'
  * `{ token, expiresAt, user }` (see `services/api.ts`).
  *  - `expiresAt` is derived from the backend's `expiresIn` (**seconds**) and
  *    an expired entry is treated as absent on read.
- *  - The token is cleared on logout and on **any 401** — the Axios response
- *    interceptor clears storage and dispatches `studywork:unauthorized`,
- *    which this context turns into a redirect + "Session expired" notice.
+ *  - The token is cleared on logout and on a protected endpoint's 401 — the
+ *    Axios response interceptor clears storage and dispatches
+ *    `studywork:unauthorized`, which this context turns into a redirect +
+ *    "Session expired" notice. Public credential-form failures do not.
  *  - Assumption (documented): `localStorage` is acceptable for a JWT here
- *    (no refresh token, 24 h lifetime, backend has no revocation endpoint).
+ *    (no refresh token, 24 h lifetime; approval is re-checked on every request).
  *    `sessionStorage` would sign users out on every tab close.
  *
  * Bootstrap: if a token exists, `GET /auth/me` re-validates it on startup so
@@ -74,10 +75,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Apply a fresh session (used by login/register). */
   const applySession = useCallback((next: UserResponse) => {
-    // `authService` already persisted the token; mirror it in memory.
+    // `authService` already persisted the token; mirror it in memory. Never
+    // mark a tokenless pending/rejected response as authenticated.
     const session = readSession()
+    if (!session?.token) {
+      setUser(null)
+      setToken(null)
+      setStatus('unauthenticated')
+      setSessionExpired(false)
+      return
+    }
     setUser(next)
-    setToken(session?.token ?? null)
+    setToken(session.token)
     setStatus('authenticated')
     setSessionExpired(false)
   }, [])
@@ -142,25 +151,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       payload: LoginRequest,
       options?: AuthOptions,
     ): Promise<UserResponse> => {
-      const auth = await authService.login(payload, options)
-      applySession(auth.user)
-      return auth.user
+      try {
+        const auth = await authService.login(payload, options)
+        if (auth.token && !auth.requiresApproval) {
+          applySession(auth.user)
+        } else {
+          clearAuthState(false)
+          setSessionExpired(false)
+        }
+        return auth.user
+      } catch (error) {
+        const failure = error as {
+          requiresApproval?: boolean
+          requiresVerification?: boolean
+        }
+        // A gate response belongs to the account being entered, not to any
+        // older cached identity. Do not leave that identity authenticated.
+        if (failure?.requiresApproval || failure?.requiresVerification) {
+          clearAuthState(false)
+          setSessionExpired(false)
+        }
+        throw error
+      }
     },
-    [applySession],
+    [applySession, clearAuthState],
   )
 
   const register = useCallback(
     async (payload: RegisterRequest): Promise<RegistrationResponse> => {
-      return authService.register(payload)
+      const result = await authService.register(payload)
+      // Registration is deliberately tokenless; never retain an older login.
+      clearAuthState(false)
+      setSessionExpired(false)
+      return result
     },
-    [],
+    [clearAuthState],
   )
 
   const verifyOtp = useCallback(async (email: string, otp: string): Promise<UserResponse> => {
     const auth = await authService.verifyOtp(email, otp)
-    applySession(auth.user)
+    if (auth.token && !auth.requiresApproval) {
+      applySession(auth.user)
+    } else {
+      clearAuthState(false)
+      setSessionExpired(false)
+    }
     return auth.user
-  }, [applySession])
+  }, [applySession, clearAuthState])
 
   const updateProfile = useCallback(
     async (payload: UpdateProfileRequest): Promise<UserResponse> => {

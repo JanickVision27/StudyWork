@@ -1,6 +1,7 @@
 package com.studywork.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.studywork.enums.AccountStatus;
 import com.studywork.enums.Role;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,7 +24,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A platform user — either a STUDENT or a TEACHER (the only two roles).
+ * A platform user — a STUDENT, TEACHER, or configuration-provisioned ADMIN.
  * Maps to the {@code users} table created in {@code V1__create_users.sql}.
  *
  * <p>{@code toString}/{@code equals}/{@code hashCode} are implemented manually
@@ -52,6 +53,11 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
     private Role role;
+
+    /** New public registrations are PENDING until an administrator approves them. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_status", nullable = false, length = 20)
+    private AccountStatus accountStatus = AccountStatus.PENDING;
 
     @Column(name = "is_email_verified", nullable = false)
     private boolean emailVerified;
@@ -203,6 +209,12 @@ public class User {
     public void setRole(Role role) {
         this.role = role;
     }
+
+    public AccountStatus getAccountStatus() { return accountStatus; }
+    public void setAccountStatus(AccountStatus accountStatus) {
+        this.accountStatus = accountStatus == null ? AccountStatus.PENDING : accountStatus;
+    }
+    public boolean isApproved() { return accountStatus == AccountStatus.APPROVED; }
 
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }

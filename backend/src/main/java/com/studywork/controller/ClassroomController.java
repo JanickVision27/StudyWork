@@ -59,7 +59,7 @@ public class ClassroomController {
         this.classroomService = classroomService;
     }
 
-    @Operation(summary = "Create a classroom", description = "Authenticated TEACHER only. Generates a 7-character join code.")
+    @Operation(summary = "Create a classroom", description = "Authenticated TEACHER only. Generates a unique subject-prefixed join code.")
     @PostMapping
     public ResponseEntity<ApiResponse<ClassroomResponse>> createClassroom(
             @AuthenticationPrincipal UserDetails principal,

@@ -1,19 +1,24 @@
 # StudyWork
 
-AI-powered student/teacher assignment platform — complete backend API.
+AI-powered student/teacher assignment platform — complete backend API and React frontend.
 
 Students join classrooms with a code, work on published assignments, submit
 (and resubmit) their work, receive teacher grades with feedback, keep personal
 study tasks, and use Gemini-powered AI features (assignment explanations,
 breakdowns, study plans). Teachers create classrooms and assignments, review
 submissions, and grade. Both roles get dashboards whose numbers are computed
-entirely in PostgreSQL.
+entirely in PostgreSQL. New student and teacher accounts verify their email and
+wait for a global administrator's approval before receiving a JWT.
 
 ## Features
 
-- **Auth** — JWT (HS256) + BCrypt, roles `STUDENT` / `TEACHER` (teacher
-  registration requires a shared invitation code)
-- **Classrooms** — teacher-owned rooms, 7-char join codes, member management
+- **Auth** — JWT (HS256) + BCrypt, email OTP verification, administrator
+  approval, and roles `STUDENT` / `TEACHER` / `ADMIN` (teacher registration
+  additionally requires a shared invitation code)
+- **Admin approvals** — environment-provisioned global admin lists accounts,
+  approves verified users, and rejects pending users without student/teacher access
+- **Classrooms** — teacher-owned rooms, subject-prefixed join codes with legacy-code
+  compatibility, and member management
 - **Assignments** — draft → published → archived lifecycle, marks + due-date
   validation, attachments, drafts hidden from students (404)
 - **Submissions** — append-only attempt history, late detection, resubmission
@@ -27,8 +32,9 @@ entirely in PostgreSQL.
 - **AI (Gemini)** — explain / breakdown / selective task saving / study-plan
   generate→approve→revise with strict DB-truth validation; graceful 503 when
   `GEMINI_API_KEY` is missing
-- **Security** — every endpoint enforces authentication, role, ownership and
-  enrollment; violations answer `401/403/404` without leaking existence
+- **Security** — protected endpoints enforce authentication, role, ownership and
+  enrollment; violations answer `401/403/404` without leaking existence. The six
+  credential/OTP/password-reset routes are intentionally public.
 
 ## Technology stack
 
@@ -36,9 +42,9 @@ entirely in PostgreSQL.
 |---|---|
 | Language | Java 21 |
 | Framework | Spring Boot 3.3.5 (Web, Data JPA, Security, Validation, Actuator) |
-| Build | Maven (offline-capable; `mvn -B clean package`) |
+| Build | Maven (`mvn -B clean package`) |
 | Database | PostgreSQL (Neon in production), H2 in PostgreSQL mode for tests |
-| Migrations | Flyway (`V1`–`V12`, `backend/src/main/resources/db/migration`) |
+| Migrations | Flyway (`V1`–`V23`, `backend/src/main/resources/db/migration`) |
 | Auth | jjwt 0.12 (HS256 JWT) + BCrypt password hashing |
 | AI | Gemini native REST `v1beta:generateContent` via `RestClient` |
 | API docs | springdoc-openapi 2.6 (`/v3/api-docs`, `/swagger-ui/index.html`) |
@@ -47,8 +53,9 @@ entirely in PostgreSQL.
 
 ## Frontend
 
-The React client lives in `frontend/`. It includes public login and registration
-pages, role-protected student and teacher dashboards, classroom and assignment
+The React client lives in `frontend/`. It includes public login, registration,
+OTP verification, password-reset and approval-pending pages, role-protected
+student/teacher dashboards plus an ADMIN approval console, classroom and assignment
 flows, submissions and grading, study tasks, AI study planning, shared
 components, and typed API services. Its API contract is documented in
 [`docs/api-integration.md`](docs/api-integration.md).
@@ -75,9 +82,10 @@ hostname mismatches.
 
 | Area | Routes |
 |---|---|
-| Public | `/`, `/login`, `/register` |
-| Student | `/student`, `/student/classrooms`, `/student/classrooms/:id`, `/student/assignments`, `/student/assignments/:id`, `/student/tasks`, `/student/plans`, `/student/submissions`, `/student/profile` |
-| Teacher | `/teacher`, `/teacher/classrooms`, `/teacher/classrooms/:id`, `/teacher/assignments`, `/teacher/assignments/new`, `/teacher/assignments/:assignmentId/edit`, `/teacher/assignments/:assignmentId/submissions`, `/teacher/submissions`, `/teacher/grading`, `/teacher/grading/:submissionId`, `/teacher/profile` |
+| Public | `/`, `/login`, `/register`, `/verify-otp`, `/forgot-password`, `/approval-pending` |
+| Admin | `/admin`, `/admin/profile` |
+| Student | `/student`, `/student/classrooms`, `/student/classrooms/:id`, `/student/assignments`, `/student/assignments/:id`, `/student/tasks`, `/student/plans`, `/student/calendar`, `/student/submissions`, `/student/profile` |
+| Teacher | `/teacher`, `/teacher/classrooms`, `/teacher/classrooms/:id`, `/teacher/assignments`, `/teacher/classrooms/:classroomId/assignments/new`, `/teacher/classrooms/:classroomId/assignments/:assignmentId/edit`, `/teacher/assignments/:assignmentId/submissions`, `/teacher/submissions`, `/teacher/grading`, `/teacher/grading/:submissionId`, `/teacher/profile` |
 
 Frontend quality commands (run from `frontend/`):
 
@@ -118,11 +126,11 @@ PostgreSQL  (Flyway-managed schema; UUID PKs, enums as VARCHAR)
   unparseable) → `AiResponseValidator` (task ids/dates/hours/marks must match
   the database) → `AiService` (writes only after validation).
 
-## Database overview (Flyway V1–V12)
+## Database overview (Flyway V1–V23)
 
 | Table | Purpose | Key relationships |
 |---|---|---|
-| `users` | accounts (name, email unique, bcrypt password, role) | — |
+| `users` | accounts (name, email unique, bcrypt password, role, approval/verification) | — |
 | `classrooms` | teacher-owned rooms + unique `join_code` | `teacher_id → users` |
 | `class_members` | student enrolments (`ACTIVE/REMOVED/…`) | `classroom_id → classrooms`, `student_id → users` |
 | `assignments` | tasks given to a class (`DRAFT/PUBLISHED/ARCHIVED`) | `classroom_id → classrooms`, `teacher_id → users` |
@@ -138,9 +146,9 @@ Conventions: UUID primary keys, enum columns as `VARCHAR`, `TEXT` for
 long-form content, `NUMERIC` for marks/hours, UTC timestamps.
 
 **Migrations** live in `backend/src/main/resources/db/migration` (`V1__…` …
-`V12__…`). Flyway runs automatically at application startup
+`V23__…`). Flyway runs automatically at application startup
 (`spring.flyway.enabled=true`). To add a migration: create the next
-`V13__description.sql`, keep it idempotent for fresh databases, and start the
+`V24__description.sql`, keep it idempotent for fresh databases, and start the
 app — the schema tests (`SchemaValidationTest`) assert the Hibernate entities
 still `validate` against the migrated schema and that every
 `flyway_schema_history` row is `success=true`.
@@ -157,8 +165,11 @@ Use the root `.env.example` as the single reference. Put database and backend se
 | `JWT_SECRET` | ✅ | — | HMAC-SHA256 secret, **≥ 32 chars** |
 | `JWT_EXPIRATION` | — | `86400000` | Token lifetime in ms (24 h) |
 | `GEMINI_API_KEY` | — | *(empty)* | Google AI Studio key; empty ⇒ AI endpoints answer 503, everything else works |
-| `GEMINI_MODEL` | — | `gemini-3.5-flash-lite` | Verified with the native Gemini API |
+| `GEMINI_MODEL` | — | `gemini-3.5-flash` | Gemini model identifier |
 | `TEACHER_INVITATION_CODE` | ✅ | — | Shared code teachers must present at registration |
+| `ADMIN_EMAIL` | ✅ | — | Email for the initial global administrator |
+| `ADMIN_PASSWORD` | ✅ | — | Initial admin password; set both admin values together, never commit them |
+| `ADMIN_NAME` | — | `Platform Administrator` | Display name for the bootstrap administrator |
 | `FRONTEND_URL` | — | `http://localhost:5173` | Allowed CORS origin (React dev server) |
 | `VITE_API_BASE_URL` | — | `/api/v1` | Frontend API URL in `frontend/.env` (Vite proxies it locally) |
 
@@ -210,12 +221,24 @@ The API listens on `http://localhost:8080` (override with `SERVER_PORT`).
 1. `POST /api/v1/auth/register` — body
    `{"name","email","password","role":"STUDENT"}`; teachers add
    `"invitationCode":"<TEACHER_INVITATION_CODE>"`. Password min 8 chars.
-   → `201 {token, tokenType, expiresIn, user}` (duplicate email → `409`).
-2. `POST /api/v1/auth/login` — `{"email","password"}` → same token shape
-   (bad credentials → `401`).
-3. Call protected endpoints with `Authorization: Bearer <token>`.
+   → `200 {message, email, requiresVerification, requiresApproval}`; no JWT is
+   issued at registration (duplicate email → `409`).
+2. `POST /api/v1/auth/verify-otp` — `{"email","otp"}`. A verified and approved
+   account receives `{token, tokenType, expiresIn, user}`. A verified account
+   still awaiting a decision receives its safe user DTO with `requiresApproval=true`
+   and no token.
+3. An administrator reviews the account through `GET /api/v1/admin/users` and
+   `PATCH /api/v1/admin/users/{id}/approval`. Only verified accounts can be approved.
+4. `POST /api/v1/auth/login` — `{"email","password"}` → JWT for an approved,
+   verified account. Bad credentials → `401`; an unverified email → `403` with
+   `requiresVerification=true`; pending or rejected approval → `403` with
+   `requiresApproval=true` and `accountStatus`.
+5. Call protected endpoints with `Authorization: Bearer <token>`.
    Missing/invalid/expired tokens → `401` envelope; wrong role → `403`;
-   foreign/hidden resources → `404`.
+   foreign/hidden resources → `404`. An unverified, pending, or rejected account's
+   existing token also receives `401` on protected routes. Rejection therefore
+   takes effect on the token's next request; a fresh login returns the `403`
+   approval error described above.
 
 ### Gemini configuration (AI features)
 
@@ -242,11 +265,14 @@ Protected endpoints require `Authorization: Bearer <token>`.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| POST | `/auth/register` | public | Create account (`role`: `STUDENT`/`TEACHER`; teachers need `invitationCode`) → `201` with token |
-| POST | `/auth/login` | public | Obtain JWT → `{ token, tokenType: "Bearer", expiresIn (seconds), user }` |
-| GET | `/auth/me` | Bearer | Current user from the token |
-| PUT | `/auth/profile` | Bearer | Update name → user DTO |
-| POST | `/classrooms` | TEACHER | Create classroom (server-generated 7-char join code) |
+| POST | `/auth/register` | public | Create account (`role`: `STUDENT`/`TEACHER`; teachers need `invitationCode`) → `200`, email OTP, no token |
+| POST | `/auth/verify-otp` · `/auth/resend-otp` | public | Verify email / resend OTP; token only after approval |
+| POST | `/auth/login` | public | Obtain JWT for verified + approved account → `{ token, tokenType: "Bearer", expiresIn (seconds), user }` |
+| GET | `/auth/me` | Bearer | Current user from the token (all roles) |
+| PUT | `/auth/profile` | Bearer | Update name → user DTO (all roles) |
+| GET | `/admin/users` | ADMIN | List/filter accounts and approval status |
+| PATCH | `/admin/users/{id}/approval` | ADMIN | Approve a verified account or reject a pending account |
+| POST | `/classrooms` | TEACHER | Create classroom (required subject; server-generated subject-prefixed join code) |
 | GET | `/classrooms` | Bearer | TEACHER: own · STUDENT: joined classrooms |
 | POST | `/classrooms/join` | STUDENT | Join by code (unknown → 404, inactive → 422, duplicate → 409) |
 | GET/PUT/DELETE | `/classrooms/{id}` | owner/member | Detail (owner or enrolled), update/delete (owner; delete with assignments → deactivate) |
@@ -280,7 +306,8 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | GET | `/ai/study-plans` · `/ai/study-plans/{id}` | owner student | List/view own plans (others → 404) |
 
 Error contract: `400` validation/invitation/role, `401` bad credentials or
-missing/invalid/expired token, `403` forbidden, `404` not found/hidden,
+missing/invalid/expired/unapproved token, `403` forbidden role or an
+unverified/pending/rejected login, `404` not found/hidden,
 `409` duplicate email or grading, `422` business rule, `429` upstream rate
 limit, `502/504` upstream problems, `503` AI disabled (no key), `500`
 unexpected.
@@ -289,7 +316,7 @@ unexpected.
 
 ```bash
 cd backend
-mvn test          # 229 tests, 0 failures (full suite)
+mvn test          # full backend suite
 mvn clean test    # clean run
 mvn package       # build + all tests (JAR: target/studywork-backend-1.0.0-SNAPSHOT.jar)
 ```
@@ -308,14 +335,17 @@ mvn package       # build + all tests (JAR: target/studywork-backend-1.0.0-SNAPS
 
 `backend/postman/studywork-collection.json` — 10 folders (Authentication, Users,
 Classrooms, Assignments, Submissions, Feedback and Grading, Study Tasks,
-Study Plans, AI Features, Dashboards), 49 requests with example bodies,
-collection variables (`baseUrl`, `teacherToken`, `studentToken`,
-`classroomId`, `assignmentId`, `submissionId`, `studyTaskId`, `studyPlanId`,
-`joinCode`) and test scripts that store tokens/ids automatically.
+Study Plans, AI Features, Dashboards), 55 requests with example bodies and
+test scripts that store tokens/ids automatically.
 
 Import: Postman → **Import** → *File* → select
-`backend/postman/studywork-collection.json` → run the **Authentication** folder first,
-then the rest in order.
+`backend/postman/studywork-collection.json`. Set `baseUrl`,
+`teacherInvitationCode` (to the backend's `TEACHER_INVITATION_CODE`),
+`adminEmail`/`adminPassword`, and the `studentOtp`/`teacherOtp` values from the
+verification emails. Run the **Authentication** folder first and in order:
+register → verify OTP → admin login/list/approve → user login. The final login
+requests store `studentToken` and `teacherToken`; then run the remaining folders
+in order.
 
 ## Project layout
 

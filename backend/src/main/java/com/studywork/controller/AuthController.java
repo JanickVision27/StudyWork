@@ -29,21 +29,23 @@ import org.springframework.web.bind.annotation.RestController;
  * Authentication endpoints (STEP 9):
  *
  * <ul>
- *   <li>{@code POST /api/v1/auth/register} — create account → token + user,</li>
- *   <li>{@code POST /api/v1/auth/login} — obtain token + user,</li>
+ *   <li>{@code POST /api/v1/auth/register} — create account → email OTP (no token),</li>
+ *   <li>{@code POST /api/v1/auth/verify-otp} — verify email; approved users receive a token,</li>
+ *   <li>{@code POST /api/v1/auth/login} — obtain token + user when verified and approved,</li>
  *   <li>{@code GET /api/v1/auth/me} — current user from the JWT principal,</li>
  *   <li>{@code PUT /api/v1/auth/profile} — update name → user DTO.</li>
  * </ul>
  *
- * <p>Register/login are public in SecurityConfig; /me and /profile require a
- * valid Bearer token. All responses use the {@link ApiResponse} envelope; the
+ * <p>Register, login, OTP, and password-reset endpoints are public in
+ * SecurityConfig; /me and /profile require a valid Bearer token. All responses
+ * use the {@link ApiResponse} envelope; the
  * principal is {@link UserDetails} with username = email (see
  * {@code CustomUserDetailsService}).</p>
 
  *
  * <p><b>Access rules (STEP 20)</b> — enforced by the JWT filter + services:
  * <ul>
- *   <li>{@code POST /register}, {@code POST /login} — <b>public</b> (no JWT).</li>
+ *   <li>Registration, login, OTP, and password-reset POST routes — <b>public</b>.</li>
  *   <li>{@code GET /me}, {@code PUT /profile} — any authenticated user
  *       (valid, non-expired JWT; missing/invalid/expired → 401). No role
  *       restriction; email/password changes are not exposed here.</li>
@@ -60,7 +62,7 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @Operation(summary = "Register a new user", description = "Public. STUDENT or TEACHER (with valid invitationCode). Returns JWT + user.")
+    @Operation(summary = "Register a new user", description = "Public. STUDENT or TEACHER (with valid invitationCode). Starts email verification; new accounts then require admin approval.")
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<RegistrationResponse>> register(
             @Valid @RequestBody RegisterRequest request) {
@@ -95,7 +97,7 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(data.get("message"), data));
     }
 
-    @Operation(summary = "Log in with email and password", description = "Public. Returns a JWT valid for app.jwt.expiration ms.")
+    @Operation(summary = "Log in with email and password", description = "Public. Verified, approved users receive a JWT valid for app.jwt.expiration ms; pending/rejected accounts receive a 403 approval error.")
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(
             @Valid @RequestBody LoginRequest request) {

@@ -1,5 +1,6 @@
 package com.studywork;
 
+import com.studywork.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -54,6 +55,9 @@ class SecurityAccessTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private UserRepository users;
+
     private record Auth(String token, String email, String id) {
     }
 
@@ -75,27 +79,15 @@ class SecurityAccessTest {
     }
 
     private Auth register(String role, String name) throws Exception {
-        String email = uniqueEmail();
-        String body = """
-                {"name":"%s","email":"%s","password":"password123","role":"%s"%s}
-                """.formatted(name, email, role,
-                "TEACHER".equals(role)
-                        ? ",\"invitationCode\":\"" + TEACHER_CODE + "\"" : "");
-        String response = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return new Auth(
-                JsonPath.parse(response).read("$.data.token", String.class),
-                JsonPath.parse(response).read("$.data.user.email", String.class),
-                JsonPath.parse(response).read("$.data.user.id", String.class));
+        var account = TestAccountSupport.register(mockMvc, users, role, name);
+        return new Auth(account.token(), account.email(), account.id());
     }
 
     private String createClassroom(Auth teacher) throws Exception {
         String response = mockMvc.perform(post("/api/v1/classrooms")
                         .header("Authorization", "Bearer " + teacher.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"Sec-" + UUID.randomUUID() + "\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"Sec-" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.parse(response).read("$.data.id", String.class);
@@ -288,7 +280,7 @@ class SecurityAccessTest {
         mockMvc.perform(put("/api/v1/classrooms/" + classroomB)
                         .header("Authorization", "Bearer " + teacherA.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"stolen\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"stolen\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
         mockMvc.perform(delete("/api/v1/classrooms/" + classroomB)
@@ -364,7 +356,7 @@ class SecurityAccessTest {
         mockMvc.perform(post("/api/v1/classrooms")
                         .header("Authorization", "Bearer " + studentA.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"className\":\"nope\"}"))
+                        .content("{\"subject\":\"Mathematics\",\"className\":\"nope\"}"))
                 .andExpect(status().isForbidden());
         // student joins a classroom as if a teacher? join is student-only —
         // teacher trying to join:
