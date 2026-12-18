@@ -34,6 +34,18 @@ class StudyTimeTweakTest {
         });
     }
 
+    @Test void acceptsEveryTaskWordingAsADailyTotalAndRemovesSunday() {
+        var result = StudyTimeTweak.apply(draft(), "make it every task 3 hrs and remove the task on sunday");
+
+        assertThat(result).isNotNull();
+        assertThat(result.draft().getAvailableHoursPerDay()).isEqualByComparingTo("3");
+        assertThat(result.draft().getDays()).hasSize(7).allSatisfy(day -> {
+            assertThat(day.getDate().getDayOfWeek()).isNotEqualTo(DayOfWeek.SUNDAY);
+            assertThat(day.getTasks()).extracting(PlannerDraft.PlannerTask::getDurationMinutes).containsExactly(90, 90);
+        });
+        assertThat(result.assistantMessage()).contains("3 hours total per study day").contains("Removed tasks on Sundays");
+    }
+
     @Test void leavesUnrelatedRequestsToAiAndRejectsImpossibleTotals() {
         assertThat(StudyTimeTweak.apply(draft(), "Move Sunday tasks to Monday")).isNull();
         assertThatThrownBy(() -> StudyTimeTweak.apply(draft(), "Set my plan to 0.25 hours per day"))

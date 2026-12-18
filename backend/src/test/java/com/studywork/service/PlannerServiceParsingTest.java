@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import com.studywork.ai.GeminiClient;
 import com.studywork.dto.request.PlannerGenerateRequest;
+import com.studywork.dto.request.PlannerChatRequest;
 import com.studywork.entity.User;
 import com.studywork.enums.Role;
 import com.studywork.exception.AiServiceException;
@@ -62,6 +63,48 @@ class PlannerServiceParsingTest {
         assertThatThrownBy(() -> planner.generate(email, request))
                 .isInstanceOfSatisfying(AiServiceException.class, ex ->
                         assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY));
+    }
+
+    @Test
+    void appliesEveryTaskWordingWithoutAiOrRetainingTheStaleDailyLimit() {
+        var users = mock(UserRepository.class);
+        var student = new User();
+        student.setRole(Role.STUDENT);
+        String email = "student@example.test";
+        when(users.findByEmail(email)).thenReturn(Optional.of(student));
+        var ai = mock(GeminiClient.class);
+        var planner = new PlannerService(ai, new AiResponseParser(mapper), mapper,
+                users, null, null, null, null, null, null);
+
+        var draft = new PlannerDraft();
+        draft.setStartDate(LocalDate.of(2026, 12, 18));
+        draft.setEndDate(LocalDate.of(2026, 12, 20));
+        draft.setAvailableHoursPerDay(BigDecimal.valueOf(2));
+        for (int i = 0; i < 3; i++) {
+            var day = new PlannerDraft.PlannerDay();
+            day.setDate(draft.getStartDate().plusDays(i));
+            var task = new PlannerDraft.PlannerTask();
+            task.setTitle("Practice session " + i);
+            task.setDescription("Complete the practice questions.");
+            task.setDurationMinutes(60);
+            task.setGuideSteps(java.util.List.of("Review the notes", "Solve the questions"));
+            day.getTasks().add(task);
+            draft.getDays().add(day);
+        }
+        var request = new PlannerChatRequest();
+        request.setCurrentDraft(mapper.valueToTree(draft));
+        request.setUserPrompt("make it every task 3 hrs and remove the task on sunday");
+
+        var result = planner.modify(email, request);
+
+        assertThat(result.draft().getAvailableHoursPerDay()).isEqualByComparingTo("3");
+        assertThat(result.draft().getDays()).extracting(PlannerDraft.PlannerDay::getDate)
+                .containsExactly(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 19));
+        for (var day : result.draft().getDays()) {
+            assertThat(day.getTasks()).hasSize(1);
+            assertThat(day.getTasks().getFirst().getDurationMinutes()).isEqualTo(180);
+        }
+        verifyNoInteractions(ai);
     }
 
     @Test

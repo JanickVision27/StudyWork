@@ -20,7 +20,7 @@ final class StudyTimeTweak {
     private static final Pattern DAILY = Pattern.compile("\\b" + HOURS + " (?:per day|a day|daily)\\b");
     private static final Pattern RESIZE = Pattern.compile(
             "(?:(?:please|can you|could you) )?(?:change|make|set|adjust) "
-            + "(?:(?:those|these|my|the|all) )?(?:tasks?|plan|study time|daily hours|daily limit|schedule) "
+            + "(?:it )?(?:(?:those|these|my|the|all|every) )?(?:tasks?|plan|study time|daily hours|daily limit|schedule) "
             + "(?:(?:into|to|for) )?" + HOURS + "(?: per day| a day| daily)?");
     private static final Pattern REST = Pattern.compile(
             "(?:^| (?:but |and )?)(?:make sure to )?(?:remove|skip|delete) "
