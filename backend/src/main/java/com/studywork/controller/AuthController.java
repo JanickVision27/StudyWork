@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>{@code POST /api/v1/auth/register} — create account → email OTP (no token),</li>
  *   <li>{@code POST /api/v1/auth/verify-otp} — verify email; approved users receive a token,</li>
  *   <li>{@code POST /api/v1/auth/login} — obtain token + user when verified and approved,</li>
+ *   <li>{@code POST /api/v1/auth/admin/login} — same stored-account login, ADMIN role required,</li>
  *   <li>{@code GET /api/v1/auth/me} — current user from the JWT principal,</li>
  *   <li>{@code PUT /api/v1/auth/profile} — update name → user DTO.</li>
  * </ul>
@@ -103,6 +104,14 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request) {
         AuthResponse data = authService.login(request);
         return ResponseEntity.ok(ApiResponse.success("Login successful", data));
+    }
+
+    @Operation(summary = "Log in as an administrator", description = "Public credential endpoint. Authenticates the stored account and returns a JWT only for a verified, approved account whose persisted role is ADMIN; other roles receive 403.")
+    @PostMapping("/admin/login")
+    public ResponseEntity<ApiResponse<AuthResponse>> adminLogin(
+            @Valid @RequestBody LoginRequest request) {
+        AuthResponse data = authService.adminLogin(request);
+        return ResponseEntity.ok(ApiResponse.success("Administrator login successful", data));
     }
 
     @Operation(summary = "Get the current user", description = "Any authenticated user (valid JWT, any role).")

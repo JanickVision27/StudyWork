@@ -14,6 +14,7 @@ import RoleBasedRoute from "./RoleBasedRoute";
  */
 const Home = lazy(() => import("@/pages/shared/Home"));
 const Login = lazy(() => import("@/pages/auth/Login"));
+const AdminLogin = lazy(() => import("@/pages/admin/AdminLogin"));
 const Register = lazy(() => import("@/pages/auth/Register"));
 const VerifyOtp = lazy(() => import("@/pages/auth/VerifyOtp"));
 const ApprovalPending = lazy(() => import("@/pages/auth/ApprovalPending"));
@@ -53,8 +54,8 @@ const TeacherSubmissions = lazy(
 /**
  * Route table.
  *
- * Public  → `/`, `/login`, `/register`, `/verify-otp`, `/forgot-password`,
- *           `/approval-pending`
+ * Public  → `/`, `/login`, `/admin/login`, `/register`, `/verify-otp`,
+ *           `/forgot-password`, `/approval-pending`
  * Private → `/student/*` (STUDENT only), `/teacher/*` (TEACHER only), and
  *           `/admin/*` (ADMIN only), all rendered inside `DashboardLayout`.
  * `*`     → NotFound
@@ -71,6 +72,7 @@ export default function AppRoutes() {
         {/* Public */}
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/register" element={<Register />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
         <Route path="/approval-pending" element={<ApprovalPending />} />

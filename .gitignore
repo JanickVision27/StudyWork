@@ -4,6 +4,7 @@ backend/uploads/
 
 # Local environment / secrets (see root .env.example)
 .env
+/backend/config/application-admin-local.properties
 
 # IDE
 .idea/

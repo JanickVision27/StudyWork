@@ -33,6 +33,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final List<RequestMatcher> PUBLIC_MATCHERS = List.of(
             new AntPathRequestMatcher("/api/v1/auth/register"),
             new AntPathRequestMatcher("/api/v1/auth/login"),
+            new AntPathRequestMatcher("/api/v1/auth/admin/login"),
             new AntPathRequestMatcher("/api/v1/auth/verify-otp"),
             new AntPathRequestMatcher("/api/v1/auth/resend-otp"),
             new AntPathRequestMatcher("/api/v1/auth/forgot-password"),
@@ -51,7 +52,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        // Skip all six public credential/OTP/password-reset endpoints entirely.
+        // Skip all seven public credential/OTP/password-reset endpoints entirely.
         if (PUBLIC_MATCHERS.stream().anyMatch(m -> m.matches(request))) {
             filterChain.doFilter(request, response);
             return;
