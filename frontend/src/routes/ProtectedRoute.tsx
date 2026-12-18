@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import Loader from '@/components/common/Loader'
 import { useAuth } from '@/context/AuthContext'
 import { approvalNavigationState } from '@/utils/approval'
+import { loginPathFor } from '@/utils/authNavigation'
 
 /**
  * ProtectedRoute — gate for every authenticated screen.
@@ -11,8 +12,8 @@ import { approvalNavigationState } from '@/utils/approval'
  * ---------
  * - `status === 'loading'` (restoring a persisted token) → full-page spinner,
  *   so the app never flashes the login screen for a valid session
- * - not authenticated → `<Navigate to="/login">`, preserving the attempted
- *   URL in `location.state.from` so login can send the user back
+ * - not authenticated → the portal or dedicated admin login, preserving the
+ *   attempted URL in `location.state.from` so login can send the user back
  * - authenticated → `children` (or `<Outlet>` when used as a layout route)
  *
  * Role checks are NOT done here — see `RoleBasedRoute`.
@@ -38,7 +39,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location }} />
+    return <Navigate to={loginPathFor(location.pathname)} replace state={{ from: location }} />
   }
 
   return <>{children ?? <Outlet />}</>

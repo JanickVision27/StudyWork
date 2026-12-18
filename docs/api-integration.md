@@ -50,6 +50,7 @@ From `SecurityConfig`:
 |---|---|
 | `POST /api/v1/auth/register` | requires valid JWT |
 | `POST /api/v1/auth/login` | |
+| `POST /api/v1/auth/admin/login` | |
 | `POST /api/v1/auth/verify-otp` | |
 | `POST /api/v1/auth/resend-otp` | |
 | `POST /api/v1/auth/forgot-password` | |
@@ -78,8 +79,8 @@ Registration is tokenless and returns `200` with `RegistrationResponse`:
 }
 ```
 
-`AuthResponse` is returned by **login** and **verify-otp**. Approved, verified
-users receive a token; a verified user awaiting an administrator decision gets
+`AuthResponse` is returned by **portal login**, **admin login**, and
+**verify-otp**. Approved, verified users receive a token; a verified user awaiting an administrator decision gets
 `token: null`, `tokenType: null`, `expiresIn: 0`, and `requiresApproval: true`.
 
 ```jsonc
@@ -124,10 +125,12 @@ users receive a token; a verified user awaiting an administrator decision gets
 `localStorage` under `studywork.session` (or `sessionStorage` when “remember me”
 is off). `expiresAt = Date.now() + expiresIn*1000`. On app boot, if
 `expiresAt <= now`, treat as expired and clear. On a protected endpoint's
-**401**, clear storage and redirect to `/login` with a “Session expired, please
-log in again” notice. Public credential-form failures leave any cached session
-untouched and do not attach its bearer token to the public request. During
-startup, an explicitly PENDING/REJECTED cached user DTO is also cleared and
+**401**, clear storage and redirect to `/login` (or `/admin/login` from an admin
+area) with a “Session expired, please log in again” notice. Public
+credential-form failures are not treated as expired sessions and do not attach
+a bearer token to the public request. The auth context clears a cached identity
+for approval/verification gates and admin-only attempts. During startup, an
+explicitly PENDING/REJECTED cached user DTO is also cleared and
 redirected to `/approval-pending`; it is never trusted to render a role dashboard.
 
 ---
@@ -243,9 +246,10 @@ client-selectable registration role.
 | 4 | POST | `/auth/forgot-password` | **public** | `ForgotPasswordRequest` → `email` | reset-code confirmation |
 | 5 | POST | `/auth/reset-password` | **public** | `ResetPasswordRequest` → `email`, `otp`, `newPassword` | reset confirmation |
 | 6 | POST | `/auth/login` | **public** | `LoginRequest` → `email` (req), `password` (req) | `AuthResponse`; approved users only receive a token |
-| 7 | GET | `/auth/me` | any authenticated | — | `UserResponse` |
-| 8 | PUT | `/auth/profile` | any authenticated | `UpdateProfileRequest` → profile fields | `UserResponse` |
-| 9 | PUT | `/users/profile` | any authenticated | same profile payload | `UserResponse` |
+| 7 | POST | `/auth/admin/login` | **public credentials; stored ADMIN role required** | same `LoginRequest` | `AuthResponse` only for a verified, approved ADMIN; a stored STUDENT/TEACHER role receives 403 and no token |
+| 8 | GET | `/auth/me` | any authenticated | — | `UserResponse` |
+| 9 | PUT | `/auth/profile` | any authenticated | `UpdateProfileRequest` → profile fields | `UserResponse` |
+| 10 | PUT | `/users/profile` | any authenticated | same profile payload | `UserResponse` |
 
 New accounts start **PENDING**. Registration sends an email OTP; verification
 marks the email verified but does not approve the account. An administrator
@@ -259,7 +263,10 @@ Login errors: `401 Invalid email or password`; unverified email → `403` with
 `requiresVerification: true`; pending/rejected approval → `403` with
 `requiresApproval: true` and `accountStatus`. Rejected OTP responses include
 `user.rejectionReason`; rejected login errors include top-level
-`rejectionReason`. Neither flow issues a token.
+`rejectionReason`. Neither flow issues a token. The admin-login variant uses
+the same stored-account credential authentication, then rejects a persisted
+STUDENT/TEACHER role with `403 Administrator access required` before issuing a
+JWT; it never compares against `app.admin.password`.
 Email is lower-cased/trimmed server-side.
 
 ### 7.1a Administration — `AdminController`

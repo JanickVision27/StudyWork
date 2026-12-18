@@ -41,6 +41,15 @@ export const teacher: UserResponse = {
   emailVerified: true,
 }
 
+export const admin: UserResponse = {
+  id: 'admin-1',
+  name: 'Platform Admin',
+  email: 'admin@example.com',
+  role: 'ADMIN',
+  accountStatus: 'APPROVED',
+  emailVerified: true,
+}
+
 export const assignment = {
   id: 'a-1',
   classroomId: 'c-1',
@@ -178,6 +187,10 @@ export const handlers = [
 
   http.post(`${BASE}/auth/login`, () =>
     ok({ token: 'jwt-token', tokenType: 'Bearer', expiresIn: 3600, user: student }),
+  ),
+
+  http.post(`${BASE}/auth/admin/login`, () =>
+    ok({ token: 'admin-jwt-token', tokenType: 'Bearer', expiresIn: 3600, user: admin }),
   ),
 
   http.post(`${BASE}/auth/register`, async ({ request }) => {

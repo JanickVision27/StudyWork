@@ -111,6 +111,15 @@ class AdminApiTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    private ResultActions adminLoginRequest(TestAccount account) throws Exception {
+        Map<String, String> body = Map.of(
+                "email", account.user().getEmail(),
+                "password", account.rawPassword());
+        return mockMvc.perform(post("/api/v1/auth/admin/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
     @Test
     void adminCanFilterPendingAndReceivesOnlyReviewFields() throws Exception {
         TestAccount admin = admin();
@@ -153,6 +162,34 @@ class AdminApiTest {
         }
         mockMvc.perform(get("/api/v1/admin/users"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminLoginAuthenticatesStoredAdminAndTokenCanReview() throws Exception {
+        TestAccount admin = admin();
+        String response = adminLoginRequest(admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.role").value("ADMIN"))
+                .andReturn().getResponse().getContentAsString();
+        String jwt = JsonPath.parse(response).read("$.data.token", String.class);
+        assertThat(jwt).isNotBlank();
+
+        mockMvc.perform(get("/api/v1/admin/users")
+                        .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void adminLoginRejectsStoredNonAdminRoleWithoutIssuingToken() throws Exception {
+        TestAccount student = account(Role.STUDENT, AccountStatus.APPROVED, true);
+        TestAccount teacher = account(Role.TEACHER, AccountStatus.APPROVED, true);
+
+        for (TestAccount account : List.of(student, teacher)) {
+            adminLoginRequest(account)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.errors[0]").value("Administrator access required"))
+                    .andExpect(jsonPath("$.data.token").doesNotExist());
+        }
     }
 
     @Test

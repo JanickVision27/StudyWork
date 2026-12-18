@@ -15,6 +15,7 @@ import com.studywork.exception.DuplicateResourceException;
 import com.studywork.exception.ResourceNotFoundException;
 import com.studywork.exception.UnauthorizedException;
 import com.studywork.exception.EmailNotVerifiedException;
+import com.studywork.exception.ForbiddenException;
 import com.studywork.dto.request.VerifyOtpRequest;
 import com.studywork.dto.request.EmailRequest;
 import com.studywork.repository.UserRepository;
@@ -151,6 +152,19 @@ public class AuthService {
     /** POST /api/v1/auth/login */
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
+        return authenticate(request, null);
+    }
+
+    /**
+     * POST /api/v1/auth/admin/login — authenticates the stored account and
+     * issues a token only when that account's persisted role is ADMIN.
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse adminLogin(LoginRequest request) {
+        return authenticate(request, Role.ADMIN);
+    }
+
+    private AuthResponse authenticate(LoginRequest request, Role requiredRole) {
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
@@ -164,6 +178,9 @@ public class AuthService {
         User user = userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
+        if (requiredRole != null && user.getRole() != requiredRole) {
+            throw new ForbiddenException("Administrator access required");
+        }
         if (!user.isEmailVerified()) throw new EmailNotVerifiedException(user.getEmail());
         if (!user.isApproved()) {
             throw new AccountNotApprovedException(

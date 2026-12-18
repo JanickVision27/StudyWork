@@ -56,8 +56,9 @@ wait for a global administrator's approval before receiving a JWT.
 
 ## Frontend
 
-The React client lives in `frontend/`. It includes public login, registration,
-OTP verification, password-reset and approval-pending pages, role-protected
+The React client lives in `frontend/`. It includes public portal and dedicated
+administrator login pages, registration, OTP verification, password-reset and
+approval-pending pages, role-protected
 student/teacher dashboards plus an ADMIN approval console, classroom and assignment
 flows, submissions and grading, study tasks, AI study planning, shared
 components, and typed API services. Its API contract is documented in
@@ -86,7 +87,7 @@ hostname mismatches.
 | Area | Routes |
 |---|---|
 | Public | `/`, `/login`, `/register`, `/verify-otp`, `/forgot-password`, `/approval-pending` |
-| Admin | `/admin`, `/admin/profile` |
+| Admin | `/admin/login` (public), `/admin`, `/admin/profile` |
 | Student | `/student`, `/student/classrooms`, `/student/classrooms/:id`, `/student/assignments`, `/student/assignments/:id`, `/student/tasks`, `/student/plans`, `/student/calendar`, `/student/submissions`, `/student/profile` |
 | Teacher | `/teacher`, `/teacher/classrooms`, `/teacher/classrooms/:id`, `/teacher/assignments`, `/teacher/classrooms/:classroomId/assignments/new`, `/teacher/classrooms/:classroomId/assignments/:assignmentId/edit`, `/teacher/assignments/:assignmentId/submissions`, `/teacher/submissions`, `/teacher/grading`, `/teacher/grading/:submissionId`, `/teacher/profile` |
 
@@ -209,6 +210,40 @@ Use the root `.env.example` as the single reference. Put database and backend se
 | `FRONTEND_URL` | — | `http://localhost:5173` | Allowed CORS origin (React dev server) |
 | `VITE_API_BASE_URL` | — | `/api/v1` | Frontend API URL in `frontend/.env` (Vite proxies it locally) |
 
+### Private `admin-local` Spring profile
+
+To supply administrator bootstrap settings without putting them in tracked
+resources, create `backend/config/application-admin-local.properties`. The root
+`.gitignore` excludes this exact file. Add only your local values for:
+
+```properties
+app.admin.email=
+app.admin.password=
+app.admin.name=
+```
+
+Fill in all three locally before activating the profile. Spring Boot loads this
+external file from its default `./config/` location when commands are run from
+`backend/`; it is not copied into tracked `src/main/resources`. Existing
+datasource, JWT, and other environment requirements still apply.
+
+```bash
+cd backend
+mvn spring-boot:run -Dspring-boot.run.profiles=admin-local
+```
+
+**Bootstrap is create-or-update, not create-only.** When email and password are
+configured, startup creates a missing account or updates the existing account
+with that email: it promotes it to `ADMIN`, approves and verifies it, clears
+rejection/OTP/reset state, keeps an existing nonblank name, and replaces the
+password hash when the configured password differs. Use a dedicated
+administrator email and protect this file. Normal admin login does not compare
+against these properties; it authenticates the stored account and requires its
+persisted `ADMIN` role.
+
+The dedicated admin login page is `http://localhost:5173/admin/login` when the
+Vite development server is running.
+
 ### Neon PostgreSQL setup
 
 1. Create a free project at [neon.tech](https://neon.tech) → copy the
@@ -263,7 +298,10 @@ The API listens on `http://localhost:8080` (override with `SERVER_PORT`).
    account receives `{token, tokenType, expiresIn, user}`. An account still
    awaiting a decision receives its safe user DTO with `requiresApproval=true`
    and no token; a rejected DTO also carries `user.rejectionReason`.
-3. An administrator reviews the account through `GET /api/v1/admin/users`
+3. An administrator signs in at `/admin/login`, which uses
+   `POST /api/v1/auth/admin/login`. This authenticates the stored account and
+   issues a JWT only when its persisted role is `ADMIN`; other roles receive
+   `403`. The administrator reviews accounts through `GET /api/v1/admin/users`
    (optional `?status=PENDING|APPROVED|REJECTED`) and
    `PATCH /api/v1/admin/users/{id}/approval`. Only verified accounts can be
    approved. Rejection requires a trimmed, nonblank `reason` of at most 1000
@@ -313,6 +351,7 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | POST | `/auth/register` | public | Create account (`role`: `STUDENT`/`TEACHER`; teachers need `invitationCode`) → `200`, email OTP, no token |
 | POST | `/auth/verify-otp` · `/auth/resend-otp` | public | Verify email / resend OTP; token only after approval |
 | POST | `/auth/login` | public | Obtain JWT for verified + approved account → `{ token, tokenType: "Bearer", expiresIn (seconds), user }` |
+| POST | `/auth/admin/login` | public credentials; stored ADMIN role required | Authenticate stored account; issue JWT only for verified + approved ADMIN, otherwise 403 for a non-admin role |
 | GET | `/auth/me` | Bearer | Current user from the token (all roles) |
 | PUT | `/auth/profile` | Bearer | Update name → user DTO (all roles) |
 | GET | `/admin/users?status=PENDING` | ADMIN | List minimal registration DTOs; status filter is optional |

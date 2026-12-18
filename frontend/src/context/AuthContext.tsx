@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   UNAUTHORIZED_EVENT,
   clearSession,
@@ -18,6 +18,7 @@ import type {
 } from '@/types/auth'
 import type { Role } from '@/types/common'
 import { approvalNavigationState } from '@/utils/approval'
+import { loginPathFor } from '@/utils/authNavigation'
 
 /**
  * Authentication state for the whole app.
@@ -64,6 +65,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const cache = useQueryClient()
   const initial = readSession()
 
@@ -155,15 +157,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const onUnauthorized = () => {
       const wasLoggedIn = status !== 'unauthenticated'
       clearAuthState(wasLoggedIn)
-      // Only redirect when we are not already on an auth screen.
-      const path = window.location.pathname
-      if (path !== '/login' && path !== '/register') {
-        navigate('/login', { replace: true })
+      // Only redirect when we are not already on an auth screen. Admin area
+      // failures return to the dedicated admin login rather than the portal.
+      const path = location.pathname
+      const isAuthScreen = path === '/login' || path === '/admin/login' || path === '/register'
+      if (!isAuthScreen) {
+        navigate(loginPathFor(path), { replace: true })
       }
     }
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
-  }, [clearAuthState, navigate, status])
+  }, [clearAuthState, location.pathname, navigate, status])
 
   const login = useCallback(
     async (
@@ -172,6 +176,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ): Promise<UserResponse> => {
       try {
         const auth = await authService.login(payload, options)
+        // Defense in depth behind the backend role check: never retain a
+        // non-admin session even if an unexpected response reaches the client.
+        if (options?.adminOnly && auth.user.role !== 'ADMIN') {
+          clearAuthState(false)
+          throw new Error('Administrator access required')
+        }
         if (auth.token && !auth.requiresApproval) {
           applySession(auth.user)
         } else {
@@ -186,7 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         // A gate response belongs to the account being entered, not to any
         // older cached identity. Do not leave that identity authenticated.
-        if (failure?.requiresApproval || failure?.requiresVerification) {
+        if (options?.adminOnly || failure?.requiresApproval || failure?.requiresVerification) {
           clearAuthState(false)
           setSessionExpired(false)
         }
@@ -230,8 +240,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     authService.logout()
     clearAuthState(false)
-    navigate('/login', { replace: true })
-  }, [clearAuthState, navigate])
+    navigate(loginPathFor(location.pathname), { replace: true })
+  }, [clearAuthState, location.pathname, navigate])
 
   const dismissSessionExpired = useCallback(() => setSessionExpired(false), [])
 

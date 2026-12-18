@@ -22,6 +22,8 @@ import type {
  */
 export interface AuthOptions {
   remember?: boolean
+  /** Select the backend endpoint that also requires the stored ADMIN role. */
+  adminOnly?: boolean
 }
 
 export const authService = {
@@ -69,12 +71,13 @@ export const authService = {
     return data
   },
 
-  /** POST /auth/login → stores the session. */
+  /** POST /auth/login (or the role-checked admin variant) → stores the session. */
   async login(
     payload: LoginRequest,
     options: AuthOptions = {},
   ): Promise<AuthResponse> {
-    const { data } = await api.post<AuthResponse>('/auth/login', payload)
+    const endpoint = options.adminOnly ? '/auth/admin/login' : '/auth/login'
+    const { data } = await api.post<AuthResponse>(endpoint, payload)
     persist(data, options.remember ?? true)
     return data
   },

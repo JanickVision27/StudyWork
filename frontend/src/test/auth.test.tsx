@@ -374,6 +374,16 @@ describe('public credential failures', () => {
     expect(window.localStorage.getItem('studywork.session')).toBe(JSON.stringify(cached))
   }
 
+  it('treats an admin-login failure as a public credential error', async () => {
+    await expectCachedSessionToSurvive(
+      '/auth/admin/login',
+      () => authService.login(
+        { email: student.email, password: 'secret123' },
+        { adminOnly: true },
+      ),
+    )
+  })
+
   it('keeps a cached session after a resend-OTP failure', async () => {
     await expectCachedSessionToSurvive(
       '/auth/resend-otp',

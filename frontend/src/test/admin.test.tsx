@@ -7,19 +7,9 @@ import ApprovalPending from '@/pages/auth/ApprovalPending'
 import { navForRole } from '@/components/layout/navigation'
 import { roleHomePath } from '@/routes/RoleBasedRoute'
 import type { AdminUser } from '@/types/admin'
-import type { UserResponse } from '@/types/auth'
 import { server } from './mocks/server'
-import { fail, student } from './mocks/handlers'
+import { admin, fail, student } from './mocks/handlers'
 import { BASE, ok, renderApp, renderWithProviders } from './utils'
-
-const admin: UserResponse = {
-  id: 'admin-1',
-  name: 'Platform Admin',
-  email: 'admin@example.com',
-  role: 'ADMIN',
-  accountStatus: 'APPROVED',
-  emailVerified: true,
-}
 
 let accounts: AdminUser[]
 let lastDecision: unknown
@@ -64,6 +54,47 @@ beforeEach(() => {
       return ok(accounts.find((user) => user.id === params.id))
     }),
   )
+})
+
+describe('dedicated admin login', () => {
+  it('redirects an anonymous admin route and signs in through the admin endpoint', async () => {
+    const user = userEvent.setup()
+    renderApp('/admin')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Administrator login' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Portal login' })).toHaveAttribute('href', '/login')
+    expect(screen.queryByRole('link', { name: /create one/i })).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/^email/i), admin.email)
+    await user.type(screen.getByLabelText(/^password/i), 'secret123')
+    await user.click(screen.getByRole('button', { name: /^admin log in$/i }))
+
+    expect(await screen.findByRole('heading', { name: 'Administration' })).toBeInTheDocument()
+    const session = JSON.parse(window.localStorage.getItem('studywork.session') ?? 'null')
+    expect(session.user.role).toBe('ADMIN')
+  })
+
+  it('does not retain a session for an unexpected non-admin login response', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(`${BASE}/auth/admin/login`, () =>
+        ok({ token: 'student-jwt-token', tokenType: 'Bearer', expiresIn: 3600, user: student }),
+      ),
+    )
+    renderApp('/admin/login')
+
+    await user.type(await screen.findByLabelText(/^email/i), student.email)
+    await user.type(screen.getByLabelText(/^password/i), 'secret123')
+    await user.click(screen.getByRole('button', { name: /^admin log in$/i }))
+
+    expect(await screen.findByText('Administrator access required')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Administrator login' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Administration' })).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('studywork.session')).toBeNull()
+    expect(window.sessionStorage.getItem('studywork.session')).toBeNull()
+  })
 })
 
 describe('admin account approvals', () => {

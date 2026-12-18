@@ -51,7 +51,7 @@ class OpenApiTest {
         assertThat(paths.keySet()).anyMatch(p -> p.startsWith("/api/v1/study-tasks"));
         assertThat(paths.keySet()).anyMatch(p -> p.startsWith("/api/v1/dashboard"));
         assertThat(paths.keySet()).anyMatch(p -> p.startsWith("/api/v1/ai"));
-        // 36 documented path items covering all 47 operations
+        // Documented path items covering the controller operations.
         assertThat(paths.size()).isGreaterThanOrEqualTo(30);
 
         // summaries/descriptions present (sampled across controllers)

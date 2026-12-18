@@ -10,7 +10,8 @@ import type { Role } from '@/types/common'
  * Rules
  * -----
  * - still restoring the session → spinner
- * - not authenticated            → `/login` (remembering the attempted URL)
+ * - not authenticated            → `/login`, or `/admin/login` for ADMIN
+ *   (remembering the attempted URL)
  * - wrong role                   → the caller's **own** dashboard
  *     student hitting `/teacher/*` → `/student`
  *     teacher hitting `/student/*` → `/teacher`
@@ -40,7 +41,8 @@ export default function RoleBasedRoute({ role, children }: RoleBasedRouteProps) 
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location }} />
+    const loginPath = role === 'ADMIN' ? '/admin/login' : '/login'
+    return <Navigate to={loginPath} replace state={{ from: location }} />
   }
 
   if (currentRole !== role) {

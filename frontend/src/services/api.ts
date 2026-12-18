@@ -172,6 +172,7 @@ function unwrapError(error: AxiosError<ApiResponse<unknown>>): ApiError {
  */
 const PUBLIC_AUTH_ENDPOINTS = [
   '/auth/login',
+  '/auth/admin/login',
   '/auth/register',
   '/auth/verify-otp',
   '/auth/resend-otp',

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Eye, EyeOff, GraduationCap, Lock, Mail } from 'lucide-react'
+import { Eye, EyeOff, GraduationCap, Lock, Mail, ShieldCheck } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Button from '@/components/common/Button'
 import ErrorMessage from '@/components/common/ErrorMessage'
@@ -25,8 +25,8 @@ import useDocumentTitle from '@/hooks/useDocumentTitle'
  * Server-side mapping: 401 → "Invalid email or password", transport failure →
  * "Unable to connect to server" (see `utils/errors.ts`).
  *
- * Redirects: to `location.state.from` when the guard stashed one, otherwise
- * to the caller's own dashboard (`/student` or `/teacher`).
+ * Redirects: portal login honors `location.state.from` before the caller's
+ * own dashboard; admin login always continues to `/admin`.
  */
 const loginSchema = z.object({
   email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
@@ -43,8 +43,13 @@ interface LocationState {
   from?: { pathname?: string; search?: string; hash?: string }
 }
 
-export default function Login() {
-  useDocumentTitle('Log in')
+interface LoginProps {
+  /** Use the dedicated administrator endpoint and presentation. */
+  adminOnly?: boolean
+}
+
+export default function Login({ adminOnly = false }: LoginProps) {
+  useDocumentTitle(adminOnly ? 'Administrator login' : 'Log in')
   const { login, isAuthenticated, role, sessionExpired, dismissSessionExpired } =
     useAuth()
   const navigate = useNavigate()
@@ -74,7 +79,7 @@ export default function Login() {
       const user = await login({
         email: values.email.trim(),
         password: values.password,
-      }, { remember: values.remember })
+      }, { remember: values.remember, adminOnly })
       dismissSessionExpired()
       const approval = approvalNavigationState(user)
       if (approval) {
@@ -84,8 +89,11 @@ export default function Login() {
 
       const state = location.state as LocationState | null
       const from = state?.from?.pathname
-      const target =
-        from && from.startsWith('/') ? from : roleHomePath(user.role)
+      const target = adminOnly
+        ? '/admin'
+        : from && from.startsWith('/')
+          ? from
+          : roleHomePath(user.role)
       navigate(target, { replace: true })
     } catch (error) {
       const failure = error as {
@@ -118,13 +126,19 @@ export default function Login() {
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white">
-            <GraduationCap className="h-6 w-6" aria-hidden="true" />
+            {adminOnly ? (
+              <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <GraduationCap className="h-6 w-6" aria-hidden="true" />
+            )}
           </span>
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
-            Welcome back
+            {adminOnly ? 'Administrator login' : 'Welcome back'}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Log in to continue to StudyWork
+            {adminOnly
+              ? 'Restricted to verified, approved StudyWork administrators'
+              : 'Log in to continue to StudyWork'}
           </p>
         </div>
 
@@ -212,19 +226,30 @@ export default function Login() {
               size="lg"
               loading={isSubmitting}
             >
-              {isSubmitting ? 'Logging in…' : 'Log in'}
+              {isSubmitting ? 'Logging in…' : adminOnly ? 'Admin log in' : 'Log in'}
             </Button>
           </form>
         </div>
 
         <p className="mt-6 text-center text-sm text-slate-500">
-          Don&apos;t have an account?{' '}
-          <Link
-            to="/register"
-            className="font-medium text-primary-600 hover:underline"
-          >
-            Create one
-          </Link>
+          {adminOnly ? (
+            <>
+              Student or teacher?{' '}
+              <Link to="/login" className="font-medium text-primary-600 hover:underline">
+                Portal login
+              </Link>
+            </>
+          ) : (
+            <>
+              Don&apos;t have an account?{' '}
+              <Link
+                to="/register"
+                className="font-medium text-primary-600 hover:underline"
+              >
+                Create one
+              </Link>
+            </>
+          )}
         </p>
       </div>
     </div>
