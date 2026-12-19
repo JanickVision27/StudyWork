@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
-import { GraduationCap, Sparkles, Users } from 'lucide-react'
+import { GraduationCap, ShieldCheck, Sparkles, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import useDocumentTitle from '@/hooks/useDocumentTitle'
 
 /**
  * Public landing page (no auth required).
  *
- * Shows the product identity and the two entry points (login/register).
- * Role-aware redirect after authentication is handled in `AppRoutes.tsx`.
+ * Shows the product identity, login/register entry points, and a visible
+ * administrator portal link. Role-aware redirects live in `AppRoutes.tsx`.
  */
 export default function Home() {
   useDocumentTitle('AI-powered assignments')
@@ -23,7 +23,14 @@ export default function Home() {
               StudyWork
             </span>
           </div>
-          <nav className="flex items-center gap-3">
+          <nav aria-label="Account access" className="flex items-center gap-2 sm:gap-3">
+            <Link
+              to="/admin/login"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Admin portal
+            </Link>
             <Link
               to="/login"
               className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -68,6 +75,13 @@ export default function Home() {
             className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
             Log in
+          </Link>
+          <Link
+            to="/admin/login"
+            className="inline-flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-6 py-3 text-sm font-semibold text-primary-700 shadow-sm hover:bg-primary-100"
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            Admin portal
           </Link>
         </div>
 

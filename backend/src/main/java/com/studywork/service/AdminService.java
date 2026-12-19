@@ -10,6 +10,7 @@ import com.studywork.exception.DuplicateResourceException;
 import com.studywork.exception.ForbiddenException;
 import com.studywork.exception.ResourceNotFoundException;
 import com.studywork.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,10 +25,19 @@ public class AdminService {
 
     private final UserRepository userRepository;
     private final EmailService emailService;
+    private final NotificationService notificationService;
 
-    public AdminService(UserRepository userRepository, EmailService emailService) {
+    @Autowired
+    public AdminService(UserRepository userRepository, EmailService emailService,
+                        NotificationService notificationService) {
         this.userRepository = userRepository;
         this.emailService = emailService;
+        this.notificationService = notificationService;
+    }
+
+    /** Compatibility constructor for focused tests without in-app notifications. */
+    public AdminService(UserRepository userRepository, EmailService emailService) {
+        this(userRepository, emailService, null);
     }
 
     /** Lists every student/teacher registration without exposing profile details. */
@@ -84,6 +94,9 @@ public class AdminService {
         target.setAccountStatus(decision);
         target.setRejectionReason(decision == AccountStatus.REJECTED ? normalizedReason : null);
         User saved = userRepository.saveAndFlush(target);
+        if (notificationService != null) {
+            notificationService.notifyRegistrationDecision(saved, decision, saved.getRejectionReason());
+        }
         EmailService.afterCommit(() -> emailService.sendRegistrationDecisionEmail(
                 saved.getEmail(), saved.getFullName(), decision, saved.getRejectionReason()));
         return AdminRegistrationResponse.from(saved);

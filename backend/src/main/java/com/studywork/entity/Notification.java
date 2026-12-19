@@ -16,9 +16,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * In-app notification (bell dropdown) — created for the classroom teacher
- * when a student submits an assignment, and expandable to other events.
- * Maps to {@code V18__create_notifications.sql}.
+ * In-app notification (bell dropdown) for classroom, grade, and registration
+ * events. Maps to {@code V18__create_notifications.sql}.
  */
 @Entity
 @Table(name = "notifications")
