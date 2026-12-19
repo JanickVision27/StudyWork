@@ -31,8 +31,11 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,6 +46,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Unit tests for registration, email verification and approval-aware login. */
@@ -54,6 +58,7 @@ class AuthServiceTest {
     @Mock private JwtService jwtService;
     @Mock private AuthenticationManager authenticationManager;
     @Mock private EmailService emailService;
+    @Mock private NotificationService notificationService;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private AuthService service;
@@ -61,10 +66,11 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         service = new AuthService(userRepository, passwordEncoder, jwtService,
-                authenticationManager, emailService);
+                authenticationManager, emailService, notificationService);
         ReflectionTestUtils.setField(service, "teacherInvitationCode", "TEST-CODE");
         when(jwtService.generateToken(any())).thenReturn("jwt-token");
         when(jwtService.getExpirationMillis()).thenReturn(3_600_000L);
+        when(userRepository.findAllByRole(Role.ADMIN)).thenReturn(List.of());
         when(userRepository.save(any())).thenAnswer(inv -> {
             User user = inv.getArgument(0);
             if (user.getId() == null) user.setId(UUID.randomUUID());
@@ -130,6 +136,69 @@ class AuthServiceTest {
         assertThat(response.getEmail()).isEqualTo("new@study.test");
         verify(emailService).sendOtpEmail(eq("new@study.test"), eq("New User"), anyString());
         verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    void firstRegistrationNotifiesOnlyEligibleAdmins() {
+        when(userRepository.findByEmail("new@study.test")).thenReturn(Optional.empty());
+        User admin = user("admin@study.test", Role.ADMIN, AccountStatus.APPROVED, true);
+        admin.setFullName("Platform Admin");
+        User unverified = user("unverified@study.test", Role.ADMIN, AccountStatus.APPROVED, false);
+        User pending = user("pending@study.test", Role.ADMIN, AccountStatus.PENDING, true);
+        when(userRepository.findAllByRole(Role.ADMIN))
+                .thenReturn(List.of(admin, unverified, pending));
+
+        service.register(request(
+                "New User", "new@study.test", "password123", "STUDENT", null));
+
+        verify(notificationService).notifyAdminNewRegistration(eq(admin), any(User.class));
+        verify(notificationService, never()).notifyAdminNewRegistration(eq(unverified), any(User.class));
+        verify(notificationService, never()).notifyAdminNewRegistration(eq(pending), any(User.class));
+        verify(emailService).sendNewRegistrationAdminEmail(
+                "admin@study.test", "Platform Admin", "New User", "new@study.test", "STUDENT");
+        verify(emailService, never()).sendNewRegistrationAdminEmail(
+                eq("unverified@study.test"), anyString(), anyString(), anyString(), anyString());
+        verify(emailService, never()).sendNewRegistrationAdminEmail(
+                eq("pending@study.test"), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void adminEmailWaitsForRegistrationCommit() {
+        when(userRepository.findByEmail("commit@study.test")).thenReturn(Optional.empty());
+        User admin = user("admin@study.test", Role.ADMIN, AccountStatus.APPROVED, true);
+        when(userRepository.findAllByRole(Role.ADMIN)).thenReturn(List.of(admin));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.register(request(
+                    "Commit User", "commit@study.test", "password123", "STUDENT", null));
+
+            verify(emailService, never()).sendNewRegistrationAdminEmail(
+                    anyString(), anyString(), anyString(), anyString(), anyString());
+            for (TransactionSynchronization synchronization
+                    : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+            verify(emailService).sendNewRegistrationAdminEmail(
+                    eq(admin.getEmail()), eq(admin.getFullName()), eq("Commit User"),
+                    eq("commit@study.test"), eq("STUDENT"));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void existingUnverifiedRegistrationDoesNotNotifyAdminsAgain() {
+        User existing = user("pending@study.test", Role.STUDENT, AccountStatus.PENDING, false);
+        when(userRepository.findByEmail(existing.getEmail())).thenReturn(Optional.of(existing));
+
+        service.register(request(
+                "Updated Name", existing.getEmail(), "password123", "STUDENT", null));
+
+        verifyNoInteractions(notificationService);
+        verify(emailService, never()).sendNewRegistrationAdminEmail(
+                anyString(), anyString(), anyString(), anyString(), anyString());
+        verify(emailService).sendOtpEmail(
+                eq(existing.getEmail()), eq("Updated Name"), anyString());
     }
 
     @Test

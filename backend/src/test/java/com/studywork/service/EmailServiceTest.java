@@ -41,6 +41,25 @@ class EmailServiceTest {
     }
 
     @Test
+    void newRegistrationEmailIsAddressedToAdminAndEscapesApplicantDetails() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var emails = new EmailService("unused", "sender@example.test", "StudyWork",
+                "https://study.example.test/", builder);
+        server.expect(jsonPath("$.to[0].email").value("admin@example.test"))
+                .andExpect(jsonPath("$.subject", containsString("New StudyWork registration")))
+                .andExpect(jsonPath("$.htmlContent", containsString("New registration for review")))
+                .andExpect(jsonPath("$.htmlContent", containsString("A &lt;Student&gt;")))
+                .andExpect(jsonPath("$.htmlContent", containsString("https://study.example.test/admin")))
+                .andRespond(withStatus(HttpStatus.CREATED));
+
+        emails.sendNewRegistrationAdminEmail("admin@example.test", "Admin",
+                "A <Student>", "student@example.test", "STUDENT");
+
+        server.verify();
+    }
+
+    @Test
     void submissionAndUpdatedGradeUseBrevoWithDifferentRecipients() {
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();

@@ -6,6 +6,7 @@ import com.studywork.entity.Assignment;
 import com.studywork.entity.Classroom;
 import com.studywork.entity.Notification;
 import com.studywork.entity.User;
+import com.studywork.enums.AccountStatus;
 import com.studywork.exception.ResourceNotFoundException;
 import com.studywork.repository.NotificationRepository;
 import com.studywork.repository.UserRepository;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * In-app notification bell (STEP: teacher real-time alerts).
+ * In-app notification bell for classroom, grade, and registration events.
  *
  * <p>Everything is scoped to the authenticated user: foreign notifications
  * answer 404 (no existence leak). Notifications are written synchronously
@@ -115,6 +116,36 @@ public class NotificationService {
         alert.setMessage(assignment.getTitle() + ": " + marks + " / " + assignment.getTotalMarks());
         alert.setType("GRADE");
         alert.setLinkUrl("/student/assignments/" + assignment.getId());
+        notificationRepository.save(alert);
+    }
+
+    /** Create an admin's in-app alert for a first-time registration. */
+    public void notifyAdminNewRegistration(User admin, User applicant) {
+        Notification alert = new Notification();
+        alert.setUser(admin);
+        alert.setTitle("New registration for review");
+        alert.setMessage(applicant.getFullName() + " (" + applicant.getEmail() + ") registered as "
+                + applicant.getRole().name() + " and needs administrator review.");
+        alert.setType("REGISTRATION");
+        alert.setLinkUrl("/admin");
+        notificationRepository.save(alert);
+    }
+
+    /** Create the applicant's in-app alert after an approval or rejection. */
+    public void notifyRegistrationDecision(User user, AccountStatus decision, String rejectionReason) {
+        if (decision != AccountStatus.APPROVED && decision != AccountStatus.REJECTED) {
+            throw new IllegalArgumentException("A registration decision must be APPROVED or REJECTED");
+        }
+        boolean approved = decision == AccountStatus.APPROVED;
+        Notification alert = new Notification();
+        alert.setUser(user);
+        alert.setTitle(approved ? "Registration approved" : "Registration rejected");
+        alert.setMessage(approved
+                ? "Your StudyWork registration was approved. You can now log in."
+                : "Your StudyWork registration was rejected. Reason: "
+                        + (rejectionReason == null ? "" : rejectionReason));
+        alert.setType("REGISTRATION");
+        alert.setLinkUrl("/login");
         notificationRepository.save(alert);
     }
 

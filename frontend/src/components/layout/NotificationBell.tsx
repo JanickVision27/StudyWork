@@ -19,7 +19,7 @@ import { cn } from '@/utils/cn'
  *   navigates to the notification's target — the backend stores
  *   `/classrooms/{classroomId}/assignments/{assignmentId}`, which is
  *   translated to the role-appropriate route (teacher → submissions tab,
- *   student → assignment details),
+ *   student → assignment details); registration links pass through unchanged,
  * - "Mark all as read" clears the badge (`PATCH …/read-all`).
  */
 export default function NotificationBell() {

@@ -239,6 +239,26 @@ public class EmailService {
                 html);
     }
 
+    /** Notify an administrator that a first-time registration needs review. */
+    @Async
+    public void sendNewRegistrationAdminEmail(
+            String adminEmail, String adminName, String applicantName,
+            String applicantEmail, String applicantRole) {
+        String reviewUrl = frontendUrl.replaceFirst("/+$", "") + "/admin";
+        String html = shell(
+                "New registration for review",
+                "<p style=\"margin:0 0 12px;font-size:16px\">Hello, " + escape(adminName) + ",</p>"
+                        + "<p style=\"margin:0 0 16px;color:#334155;font-size:15px;line-height:1.7\">"
+                        + "<strong>" + escape(applicantName) + "</strong> ("
+                        + escape(applicantEmail) + ") registered as <strong>"
+                        + escape(applicantRole) + "</strong> and needs administrator review.</p>"
+                        + "<p style=\"margin:0 0 20px;color:#475569;font-size:15px;line-height:1.7\">"
+                        + "Open the admin portal to verify the applicant's details and approve or reject the registration.</p>"
+                        + "<p style=\"margin:0\"><a href=\"" + escape(reviewUrl)
+                        + "\">Review registration in the admin portal</a></p>");
+        send(toEmailSafe(adminEmail), "New StudyWork registration for review", html);
+    }
+
     /** Branded StudyWork shell (header + footer) around a body fragment. */
     private String shell(String heading, String body, String... rawReplacements) {
         String filled = body;

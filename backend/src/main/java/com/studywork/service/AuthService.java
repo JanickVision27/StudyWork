@@ -32,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -69,6 +70,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final EmailService emailService;
+    private final NotificationService notificationService;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     /** TEACHER_INVITATION_CODE env (see .env.example). */
@@ -80,12 +82,27 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        AuthenticationManager authenticationManager,
-                       EmailService emailService) {
+                       EmailService emailService,
+                       NotificationService notificationService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
         this.emailService = emailService;
+        this.notificationService = notificationService;
+    }
+
+    /**
+     * Compatibility constructor for direct callers; registration alerts are
+     * disabled when no NotificationService is supplied.
+     */
+    public AuthService(UserRepository userRepository,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       AuthenticationManager authenticationManager,
+                       EmailService emailService) {
+        this(userRepository, passwordEncoder, jwtService, authenticationManager,
+                emailService, null);
     }
 
     /** Compatibility constructor for focused service tests. */
@@ -140,6 +157,9 @@ public class AuthService {
         }
         setNewOtp(user);
         userRepository.save(user);
+        if (existing.isEmpty()) {
+            notifyAdminsOfNewRegistration(user);
+        }
         emailService.sendOtpEmail(email, user.getFullName(), user.getVerificationOtp());
         boolean requiresApproval = !user.isApproved();
         return new RegistrationResponse(
@@ -214,6 +234,21 @@ public class AuthService {
                     userRepository.save(user);
                     emailService.sendOtpEmail(user.getEmail(), user.getFullName(), user.getVerificationOtp());
                 });
+    }
+
+    /** Alert only verified, approved admins, and email only after commit. */
+    private void notifyAdminsOfNewRegistration(User applicant) {
+        // Legacy direct constructors retain their previous no-alert behavior.
+        if (notificationService == null) return;
+        List<User> admins = userRepository.findAllByRole(Role.ADMIN).stream()
+                .filter(admin -> admin.isEmailVerified() && admin.isApproved())
+                .toList();
+        for (User admin : admins) {
+            notificationService.notifyAdminNewRegistration(admin, applicant);
+            EmailService.afterCommit(() -> emailService.sendNewRegistrationAdminEmail(
+                    admin.getEmail(), admin.getFullName(), applicant.getFullName(),
+                    applicant.getEmail(), applicant.getRole().name()));
+        }
     }
 
     private void setNewOtp(User user) {
